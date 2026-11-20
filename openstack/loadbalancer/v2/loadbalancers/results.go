@@ -253,6 +253,17 @@ const (
 	WAFStateError WAFState = "ERROR"
 )
 
+// WAFAmphoraRole is the role of an amphora in its Loadbalancer.
+type WAFAmphoraRole string
+
+const (
+	WAFAmphoraRoleMaster WAFAmphoraRole = "MASTER"
+	WAFAmphoraRoleBackup WAFAmphoraRole = "BACKUP"
+	// WAFAmphoraRoleStandalone is the role of the amphora of a Loadbalancer
+	// with the SINGLE topology.
+	WAFAmphoraRoleStandalone WAFAmphoraRole = "STANDALONE"
+)
+
 // WAFStatus represents the applied state of the WAF policy of a Loadbalancer
 // (OVH extension).
 type WAFStatus struct {
@@ -282,11 +293,15 @@ type WAFAmphoraStatus struct {
 	AmphoraID string `json:"amphora_id"`
 
 	// The role of the amphora: MASTER, BACKUP or STANDALONE.
-	Role string `json:"role"`
+	Role WAFAmphoraRole `json:"role"`
 
 	// The revision the amphora runs. It is nil before its first push, and 0
 	// when the amphora is back on the default policy of its image.
 	AppliedRevision *int `json:"applied_revision"`
+
+	// The OWASP CRS versions of the image of the amphora, as it announced
+	// them at its last successful push. It is nil before its first push.
+	CRSVersions []string `json:"crs_versions"`
 
 	// Why the amphora refused the last push, if it did.
 	LastError string `json:"last_error"`

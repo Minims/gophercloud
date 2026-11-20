@@ -140,6 +140,10 @@ Example to Get the WAF Status of a Load Balancer (OVH extension)
 		fmt.Printf("revision %d is in service\n", wafStatus.Revision)
 	}
 
+	for _, amphora := range wafStatus.Amphorae {
+		fmt.Printf("%s (%s) has CRS %v\n", amphora.AmphoraID, amphora.Role, amphora.CRSVersions)
+	}
+
 Example to Attach a WAF Policy to a Load Balancer (OVH extension)
 
 	lbID := "d67d56a6-4a86-4688-a282-f46444705c64"

@@ -259,17 +259,28 @@ func TestResizeLoadbalancerRequiresAFlavor(t *testing.T) {
 }
 
 func TestGetLoadbalancerWAFStatus(t *testing.T) {
-	fakeServer := th.SetupHTTP()
-	defer fakeServer.Teardown()
-	HandleLoadbalancerGetWAFStatus(t, fakeServer)
+	for _, tc := range []struct {
+		name     string
+		body     string
+		expected loadbalancers.WAFStatus
+	}{
+		{"active standby, master before its first push", GetLoadbalancerWAFStatusBody, LoadbalancerWAFStatus},
+		{"standalone", GetLoadbalancerWAFStatusStandaloneBody, LoadbalancerWAFStatusStandalone},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fakeServer := th.SetupHTTP()
+			defer fakeServer.Teardown()
+			HandleLoadbalancerGetWAFStatus(t, fakeServer, tc.body)
 
-	client := fake.ServiceClient(fakeServer)
-	actual, err := loadbalancers.GetWAFStatus(context.TODO(), client, "8d7e2b41-6f1a-4c3e-b5d2-9e0f1a2b3c4d").Extract()
-	if err != nil {
-		t.Fatalf("Unexpected Get error: %v", err)
+			client := fake.ServiceClient(fakeServer)
+			actual, err := loadbalancers.GetWAFStatus(context.TODO(), client, "8d7e2b41-6f1a-4c3e-b5d2-9e0f1a2b3c4d").Extract()
+			if err != nil {
+				t.Fatalf("Unexpected Get error: %v", err)
+			}
+
+			th.CheckDeepEquals(t, tc.expected, *actual)
+		})
 	}
-
-	th.CheckDeepEquals(t, LoadbalancerWAFStatus, *actual)
 }
 
 func TestUpdateLoadbalancerWAFPolicy(t *testing.T) {

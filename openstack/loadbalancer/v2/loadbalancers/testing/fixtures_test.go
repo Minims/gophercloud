@@ -660,6 +660,7 @@ const GetLoadbalancerWAFStatusBody = `
 				"amphora_id": "1c0e5f6a-3b2d-4c8e-9f10-a1b2c3d4e5f6",
 				"role": "BACKUP",
 				"applied_revision": 5,
+				"crs_versions": ["4.25.0"],
 				"last_error": null,
 				"updated_at": "2026-11-04T10:41:02"
 			},
@@ -667,6 +668,7 @@ const GetLoadbalancerWAFStatusBody = `
 				"amphora_id": "7a4b9c8d-2e1f-4a6b-8c3d-0e9f8a7b6c5d",
 				"role": "MASTER",
 				"applied_revision": null,
+				"crs_versions": null,
 				"last_error": null,
 				"updated_at": null
 			}
@@ -674,6 +676,26 @@ const GetLoadbalancerWAFStatusBody = `
 	}
 }
 `
+
+// GetLoadbalancerWAFStatusStandaloneBody is a lab answer of 2026-11-20, on a
+// loadbalancer with the SINGLE topology.
+const GetLoadbalancerWAFStatusStandaloneBody = `{"waf_status": {"waf_policy_id": "ac1fc865-9934-41b6-b88d-384f2af4e6f9", "revision": 144, "applied_revision": 144, "status": "ACTIVE", "last_error": null, "amphorae": [{"amphora_id": "190332e8-c60c-46f9-9453-c06f5fcdd8a9", "role": "STANDALONE", "applied_revision": 144, "crs_versions": ["4.25.0"], "last_error": null, "updated_at": "2026-11-20T17:21:01"}]}}`
+
+var LoadbalancerWAFStatusStandalone = loadbalancers.WAFStatus{
+	WAFPolicyID:     "ac1fc865-9934-41b6-b88d-384f2af4e6f9",
+	Revision:        144,
+	AppliedRevision: ptr.To(144),
+	Status:          loadbalancers.WAFStateActive,
+	Amphorae: []loadbalancers.WAFAmphoraStatus{
+		{
+			AmphoraID:       "190332e8-c60c-46f9-9453-c06f5fcdd8a9",
+			Role:            loadbalancers.WAFAmphoraRoleStandalone,
+			AppliedRevision: ptr.To(144),
+			CRSVersions:     []string{"4.25.0"},
+			UpdatedAt:       time.Date(2026, 11, 20, 17, 21, 1, 0, time.UTC),
+		},
+	},
+}
 
 // UpdateLoadbalancerWAFPolicyBody is the canned body of an Update request that attaches a WAF policy.
 const UpdateLoadbalancerWAFPolicyBody = `
@@ -694,25 +716,26 @@ var LoadbalancerWAFStatus = loadbalancers.WAFStatus{
 	Amphorae: []loadbalancers.WAFAmphoraStatus{
 		{
 			AmphoraID:       "1c0e5f6a-3b2d-4c8e-9f10-a1b2c3d4e5f6",
-			Role:            "BACKUP",
+			Role:            loadbalancers.WAFAmphoraRoleBackup,
 			AppliedRevision: ptr.To(5),
+			CRSVersions:     []string{"4.25.0"},
 			UpdatedAt:       time.Date(2026, 11, 4, 10, 41, 2, 0, time.UTC),
 		},
 		{
 			AmphoraID: "7a4b9c8d-2e1f-4a6b-8c3d-0e9f8a7b6c5d",
-			Role:      "MASTER",
+			Role:      loadbalancers.WAFAmphoraRoleMaster,
 		},
 	},
 }
 
 // HandleLoadbalancerGetWAFStatus sets up the test server to respond to a loadbalancer Get WAF status request.
-func HandleLoadbalancerGetWAFStatus(t *testing.T, fakeServer th.FakeServer) {
+func HandleLoadbalancerGetWAFStatus(t *testing.T, fakeServer th.FakeServer, body string) {
 	fakeServer.Mux.HandleFunc("/v2.0/lbaas/loadbalancers/8d7e2b41-6f1a-4c3e-b5d2-9e0f1a2b3c4d/waf_status", func(w http.ResponseWriter, r *http.Request) {
 		th.TestMethod(t, r, "GET")
 		th.TestHeader(t, r, "X-Auth-Token", client.TokenID)
 		th.TestHeader(t, r, "Accept", "application/json")
 
-		fmt.Fprint(w, GetLoadbalancerWAFStatusBody)
+		fmt.Fprint(w, body)
 	})
 }
 

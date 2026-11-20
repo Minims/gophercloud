@@ -199,6 +199,11 @@ type UpdateOpts struct {
 
 	// Tags is a set of resource tags.
 	Tags *[]string `json:"tags,omitempty"`
+
+	// The ID of the WAF policy to attach to the Loadbalancer (OVH
+	// extension). The Loadbalancer must have an octavia-waf flavor and the
+	// policy must belong to the same project.
+	WAFPolicyID *string `json:"waf_policy_id,omitempty"`
 }
 
 // ToLoadBalancerUpdateMap builds a request body from UpdateOpts.
@@ -311,6 +316,14 @@ func Resize(ctx context.Context, c *gophercloud.ServiceClient, id string, opts R
 	resp, err := c.Put(ctx, resizeRootURL(c, id), b, nil, &gophercloud.RequestOpts{
 		OkCodes: []int{202},
 	})
+	_, r.Header, r.Err = gophercloud.ParseResponse(resp, err)
+	return
+}
+
+// GetWAFStatus will return the applied state of the WAF policy of a
+// particular LoadBalancer (OVH extension).
+func GetWAFStatus(ctx context.Context, c *gophercloud.ServiceClient, id string) (r WAFStatusResult) {
+	resp, err := c.Get(ctx, wafStatusRootURL(c, id), &r.Body, nil)
 	_, r.Header, r.Err = gophercloud.ParseResponse(resp, err)
 	return
 }

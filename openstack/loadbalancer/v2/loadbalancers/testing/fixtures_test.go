@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gophercloud/gophercloud/v2/internal/ptr"
 	"github.com/gophercloud/gophercloud/v2/openstack/loadbalancer/v2/l7policies"
 	"github.com/gophercloud/gophercloud/v2/openstack/loadbalancer/v2/listeners"
 	"github.com/gophercloud/gophercloud/v2/openstack/loadbalancer/v2/loadbalancers"
@@ -642,5 +643,90 @@ func HandleLoadbalancerResizeSuccessfully(t *testing.T, fakeServer th.FakeServer
 		th.TestJSONRequest(t, r, `{"new_flavor_id": "bba40eb2-ee8c-11e9-81b4-2a2ae2dbcce4"}`)
 
 		w.WriteHeader(http.StatusAccepted)
+	})
+}
+
+// GetLoadbalancerWAFStatusBody is the canned body of a Get WAF status request on a loadbalancer.
+const GetLoadbalancerWAFStatusBody = `
+{
+	"waf_status": {
+		"waf_policy_id": "5b1f7c3e-0d6c-4f86-9a0e-3c2f4b7d9a10",
+		"revision": 5,
+		"applied_revision": 4,
+		"status": "UPDATING",
+		"last_error": null,
+		"amphorae": [
+			{
+				"amphora_id": "1c0e5f6a-3b2d-4c8e-9f10-a1b2c3d4e5f6",
+				"role": "BACKUP",
+				"applied_revision": 5,
+				"last_error": null,
+				"updated_at": "2026-11-04T10:41:02"
+			},
+			{
+				"amphora_id": "7a4b9c8d-2e1f-4a6b-8c3d-0e9f8a7b6c5d",
+				"role": "MASTER",
+				"applied_revision": null,
+				"last_error": null,
+				"updated_at": null
+			}
+		]
+	}
+}
+`
+
+// UpdateLoadbalancerWAFPolicyBody is the canned body of an Update request that attaches a WAF policy.
+const UpdateLoadbalancerWAFPolicyBody = `
+{
+	"loadbalancer": {
+		"id": "8d7e2b41-6f1a-4c3e-b5d2-9e0f1a2b3c4d",
+		"provisioning_status": "PENDING_UPDATE",
+		"waf_policy_id": "2f9d6a10-7c1b-4e5a-8f3d-6b0a1c2d3e4f"
+	}
+}
+`
+
+var LoadbalancerWAFStatus = loadbalancers.WAFStatus{
+	WAFPolicyID:     "5b1f7c3e-0d6c-4f86-9a0e-3c2f4b7d9a10",
+	Revision:        5,
+	AppliedRevision: ptr.To(4),
+	Status:          loadbalancers.WAFStateUpdating,
+	Amphorae: []loadbalancers.WAFAmphoraStatus{
+		{
+			AmphoraID:       "1c0e5f6a-3b2d-4c8e-9f10-a1b2c3d4e5f6",
+			Role:            "BACKUP",
+			AppliedRevision: ptr.To(5),
+			UpdatedAt:       time.Date(2026, 11, 4, 10, 41, 2, 0, time.UTC),
+		},
+		{
+			AmphoraID: "7a4b9c8d-2e1f-4a6b-8c3d-0e9f8a7b6c5d",
+			Role:      "MASTER",
+		},
+	},
+}
+
+// HandleLoadbalancerGetWAFStatus sets up the test server to respond to a loadbalancer Get WAF status request.
+func HandleLoadbalancerGetWAFStatus(t *testing.T, fakeServer th.FakeServer) {
+	fakeServer.Mux.HandleFunc("/v2.0/lbaas/loadbalancers/8d7e2b41-6f1a-4c3e-b5d2-9e0f1a2b3c4d/waf_status", func(w http.ResponseWriter, r *http.Request) {
+		th.TestMethod(t, r, "GET")
+		th.TestHeader(t, r, "X-Auth-Token", client.TokenID)
+		th.TestHeader(t, r, "Accept", "application/json")
+
+		fmt.Fprint(w, GetLoadbalancerWAFStatusBody)
+	})
+}
+
+// HandleLoadbalancerUpdateWAFPolicySuccessfully sets up the test server to respond to a loadbalancer Update request that attaches a WAF policy.
+func HandleLoadbalancerUpdateWAFPolicySuccessfully(t *testing.T, fakeServer th.FakeServer) {
+	fakeServer.Mux.HandleFunc("/v2.0/lbaas/loadbalancers/8d7e2b41-6f1a-4c3e-b5d2-9e0f1a2b3c4d", func(w http.ResponseWriter, r *http.Request) {
+		th.TestMethod(t, r, "PUT")
+		th.TestHeader(t, r, "X-Auth-Token", client.TokenID)
+		th.TestJSONRequest(t, r, `{
+			"loadbalancer": {
+				"waf_policy_id": "2f9d6a10-7c1b-4e5a-8f3d-6b0a1c2d3e4f"
+			}
+		}`)
+
+		fmt.Fprint(w, UpdateLoadbalancerWAFPolicyBody)
 	})
 }

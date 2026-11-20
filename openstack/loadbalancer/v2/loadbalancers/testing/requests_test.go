@@ -257,3 +257,35 @@ func TestResizeLoadbalancerRequiresAFlavor(t *testing.T) {
 		t.Fatal("expected an error without new_flavor_id")
 	}
 }
+
+func TestGetLoadbalancerWAFStatus(t *testing.T) {
+	fakeServer := th.SetupHTTP()
+	defer fakeServer.Teardown()
+	HandleLoadbalancerGetWAFStatus(t, fakeServer)
+
+	client := fake.ServiceClient(fakeServer)
+	actual, err := loadbalancers.GetWAFStatus(context.TODO(), client, "8d7e2b41-6f1a-4c3e-b5d2-9e0f1a2b3c4d").Extract()
+	if err != nil {
+		t.Fatalf("Unexpected Get error: %v", err)
+	}
+
+	th.CheckDeepEquals(t, LoadbalancerWAFStatus, *actual)
+}
+
+func TestUpdateLoadbalancerWAFPolicy(t *testing.T) {
+	fakeServer := th.SetupHTTP()
+	defer fakeServer.Teardown()
+	HandleLoadbalancerUpdateWAFPolicySuccessfully(t, fakeServer)
+
+	client := fake.ServiceClient(fakeServer)
+	wafPolicyID := "2f9d6a10-7c1b-4e5a-8f3d-6b0a1c2d3e4f"
+	actual, err := loadbalancers.Update(context.TODO(), client, "8d7e2b41-6f1a-4c3e-b5d2-9e0f1a2b3c4d", loadbalancers.UpdateOpts{
+		WAFPolicyID: &wafPolicyID,
+	}).Extract()
+	if err != nil {
+		t.Fatalf("Unexpected Update error: %v", err)
+	}
+
+	th.AssertEquals(t, wafPolicyID, actual.WAFPolicyID)
+	th.AssertEquals(t, "PENDING_UPDATE", actual.ProvisioningStatus)
+}

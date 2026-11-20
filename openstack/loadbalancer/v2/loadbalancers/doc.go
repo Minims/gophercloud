@@ -128,6 +128,30 @@ Example to Get the Statistics of a Load Balancer
 		panic(err)
 	}
 
+Example to Get the WAF Status of a Load Balancer (OVH extension)
+
+	lbID := "d67d56a6-4a86-4688-a282-f46444705c64"
+	wafStatus, err := loadbalancers.GetWAFStatus(context.TODO(), networkClient, lbID).Extract()
+	if err != nil {
+		panic(err)
+	}
+
+	if wafStatus.Status == loadbalancers.WAFStateActive {
+		fmt.Printf("revision %d is in service\n", wafStatus.Revision)
+	}
+
+Example to Attach a WAF Policy to a Load Balancer (OVH extension)
+
+	lbID := "d67d56a6-4a86-4688-a282-f46444705c64"
+	wafPolicyID := "2f9d6a10-7c1b-4e5a-8f3d-6b0a1c2d3e4f"
+	updateOpts := loadbalancers.UpdateOpts{
+		WAFPolicyID: &wafPolicyID,
+	}
+	lb, err := loadbalancers.Update(context.TODO(), networkClient, lbID, updateOpts).Extract()
+	if err != nil {
+		panic(err)
+	}
+
 Example to Failover a Load Balancers
 
 	lbID := "d67d56a6-4a86-4688-a282-f46444705c64"

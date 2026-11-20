@@ -81,6 +81,10 @@ type LoadBalancer struct {
 	// The additional ips of the loadbalancer. Subnets must all belong to the same network as the primary VIP.
 	// New in version 2.26
 	AdditionalVips []AdditionalVip `json:"additional_vips"`
+
+	// The ID of the WAF policy the Loadbalancer runs (OVH extension). Empty
+	// when its flavor is not an octavia-waf flavor.
+	WAFPolicyID string `json:"waf_policy_id"`
 }
 
 // AdditionalVip represent additional ip of a loadbalancer. IpAddress field is optional.
@@ -233,6 +237,93 @@ func (r StatsResult) Extract() (*Stats, error) {
 	}
 	err := r.ExtractInto(&s)
 	return s.Stats, err
+}
+
+// WAFState is the applied state of the WAF policy of a Loadbalancer.
+type WAFState string
+
+const (
+	// WAFStateActive means that the policy is ACTIVE and that every amphora
+	// runs its current revision.
+	WAFStateActive WAFState = "ACTIVE"
+	// WAFStateUpdating means that a push is in progress or still to do.
+	WAFStateUpdating WAFState = "UPDATING"
+	// WAFStateError means that the policy is in ERROR or that an amphora
+	// refused it. The amphorae keep the policy they run.
+	WAFStateError WAFState = "ERROR"
+)
+
+// WAFStatus represents the applied state of the WAF policy of a Loadbalancer
+// (OVH extension).
+type WAFStatus struct {
+	// The ID of the WAF policy the Loadbalancer runs.
+	WAFPolicyID string `json:"waf_policy_id"`
+
+	// The current revision of the policy.
+	Revision int `json:"revision"`
+
+	// The lowest revision applied on the amphorae. It is nil while one of
+	// them has not reported any.
+	AppliedRevision *int `json:"applied_revision"`
+
+	// The applied state: ACTIVE, UPDATING or ERROR.
+	Status WAFState `json:"status"`
+
+	// The first per-amphora error, if any.
+	LastError string `json:"last_error"`
+
+	// The allocated amphorae of the Loadbalancer.
+	Amphorae []WAFAmphoraStatus `json:"amphorae"`
+}
+
+// WAFAmphoraStatus represents the WAF policy revision one amphora runs.
+type WAFAmphoraStatus struct {
+	// The ID of the amphora.
+	AmphoraID string `json:"amphora_id"`
+
+	// The role of the amphora: MASTER, BACKUP or STANDALONE.
+	Role string `json:"role"`
+
+	// The revision the amphora runs. It is nil before its first push, and 0
+	// when the amphora is back on the default policy of its image.
+	AppliedRevision *int `json:"applied_revision"`
+
+	// Why the amphora refused the last push, if it did.
+	LastError string `json:"last_error"`
+
+	// UpdatedAt is when the amphora last reported. It is the zero time before
+	// its first report.
+	UpdatedAt time.Time `json:"-"`
+}
+
+func (r *WAFAmphoraStatus) UnmarshalJSON(b []byte) error {
+	type tmp WAFAmphoraStatus
+	var s struct {
+		tmp
+		UpdatedAt gophercloud.JSONRFC3339NoZ `json:"updated_at"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return err
+	}
+	*r = WAFAmphoraStatus(s.tmp)
+	r.UpdatedAt = time.Time(s.UpdatedAt)
+	return nil
+}
+
+// WAFStatusResult represents the result of a GetWAFStatus operation.
+// Call its Extract method to interpret it as a WAFStatus.
+type WAFStatusResult struct {
+	gophercloud.Result
+}
+
+// Extract is a function that accepts a result and extracts the WAF status of
+// a Loadbalancer.
+func (r WAFStatusResult) Extract() (*WAFStatus, error) {
+	var s struct {
+		WAFStatus *WAFStatus `json:"waf_status"`
+	}
+	err := r.ExtractInto(&s)
+	return s.WAFStatus, err
 }
 
 // CreateResult represents the result of a create operation. Call its Extract

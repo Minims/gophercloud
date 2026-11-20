@@ -60,12 +60,53 @@ const (
 	MatchTypeHostName MatchType = "HOST_NAME"
 )
 
-// CompareType is how an exclusion compares its value.
+// CompareType is how an exclusion or a condition of a custom rule compares
+// its value. An exclusion takes EQUAL_TO or STARTS_WITH. The compare types of
+// each condition type are in the catalogue (see package wafmodules).
 type CompareType string
 
 const (
 	CompareTypeEqualTo    CompareType = "EQUAL_TO"
 	CompareTypeStartsWith CompareType = "STARTS_WITH"
+	CompareTypeEndsWith   CompareType = "ENDS_WITH"
+	CompareTypeContains   CompareType = "CONTAINS"
+	// CompareTypeInCIDR is the compare type of a SOURCE_IP condition.
+	CompareTypeInCIDR CompareType = "IN_CIDR"
+)
+
+// CustomRuleAction is what a custom rule does with a request that matches.
+type CustomRuleAction string
+
+const (
+	// CustomRuleActionBlock answers the status of the rule at once.
+	CustomRuleActionBlock CustomRuleAction = "BLOCK"
+	// CustomRuleActionLogOnly logs the match. The next rule runs.
+	CustomRuleActionLogOnly CustomRuleAction = "LOG_ONLY"
+	// CustomRuleActionAllow ends the inspection of the request and of its
+	// response: no later custom rule and no OWASP rule runs.
+	CustomRuleActionAllow CustomRuleAction = "ALLOW"
+)
+
+// ConditionType is what a condition of a custom rule compares its values to.
+type ConditionType string
+
+const (
+	// ConditionTypeSourceIP compares to the client address.
+	ConditionTypeSourceIP ConditionType = "SOURCE_IP"
+	// ConditionTypeMethod compares to the request method.
+	ConditionTypeMethod ConditionType = "METHOD"
+	// ConditionTypeHostName compares to the Host header, without its port.
+	ConditionTypeHostName ConditionType = "HOST_NAME"
+	// ConditionTypePath compares to the request path, without the query
+	// string.
+	ConditionTypePath ConditionType = "PATH"
+	// ConditionTypeHeader compares to the values of the header Key.
+	ConditionTypeHeader ConditionType = "HEADER"
+	// ConditionTypeCookie compares to the value of the cookie Key.
+	ConditionTypeCookie ConditionType = "COOKIE"
+	// ConditionTypeQueryArg compares to the values of the query string
+	// argument Key.
+	ConditionTypeQueryArg ConditionType = "QUERY_ARG"
 )
 
 // RuleOverride sets the action of one rule. It wins over the action of the
@@ -104,6 +145,46 @@ type Exclusion struct {
 	Match ExclusionMatch `json:"match"`
 }
 
+// CustomRuleCondition is one condition of a custom rule. It holds when one of
+// its values matches.
+type CustomRuleCondition struct {
+	// Type is what the values are compared to.
+	Type ConditionType `json:"type"`
+
+	// Key is the name of the header, cookie or query string argument. It is
+	// required for HEADER, COOKIE and QUERY_ARG and refused for the other
+	// types.
+	Key string `json:"key,omitempty"`
+
+	// CompareType is one of the compare types of the condition type.
+	CompareType CompareType `json:"compare_type"`
+
+	// Values are the values to compare to, from 1 to 64. A SOURCE_IP value
+	// is an IP address or a CIDR, and is returned as a CIDR.
+	Values []string `json:"values"`
+
+	// Invert makes the condition hold when no value matches.
+	Invert bool `json:"invert"`
+}
+
+// CustomRule is a rule of the customer. The custom rules of a policy run
+// before the OWASP rules, in the order of the list.
+type CustomRule struct {
+	// Name identifies the rule in the logs. It is unique in the policy.
+	Name string `json:"name"`
+
+	// Action is BLOCK, LOG_ONLY or ALLOW.
+	Action CustomRuleAction `json:"action"`
+
+	// Status is the HTTP status a BLOCK rule answers. Only 403 is accepted,
+	// which is also the default. It is refused with another action, and it
+	// is 0 in the result of a rule that is not a BLOCK rule.
+	Status int `json:"status,omitempty"`
+
+	// Conditions must all hold for the rule to match, from 1 to 8.
+	Conditions []CustomRuleCondition `json:"conditions"`
+}
+
 // ListOptsBuilder allows extensions to add additional parameters to the
 // List request.
 type ListOptsBuilder interface {
@@ -114,7 +195,7 @@ type ListOptsBuilder interface {
 // the API. Filtering is achieved by passing in struct field values that map to
 // the WAF policy attributes you want to see returned. Only the attributes
 // below can be filtered on: the API refuses a filter on mode, profile,
-// fail_mode or owasp.
+// fail_mode, custom_rules or owasp.
 type ListOpts struct {
 	ID                 string             `q:"id"`
 	Name               string             `q:"name"`
@@ -163,6 +244,11 @@ func List(c *gophercloud.ServiceClient, opts ListOptsBuilder) pagination.Pager {
 // Every field is optional. A field that is not set is not sent: on Create it
 // takes its default, on Update it keeps its stored value.
 type OWASPOpts struct {
+	// CRSVersion is the version of the OWASP CRS the policy runs, one of the
+	// CRSVersions of the catalogue. The default of a Create is the current
+	// version. A policy keeps its version until an Update sets another one.
+	CRSVersion string `json:"crs_version,omitempty"`
+
 	// ParanoiaLevel is the CRS paranoia level, from 1 to 4. It is also capped
 	// by the flavor of the Load Balancers that use the policy.
 	ParanoiaLevel int `json:"paranoia_level,omitempty"`
@@ -196,16 +282,20 @@ type OWASPOpts struct {
 	Exclusions *[]Exclusion `json:"exclusions,omitempty"`
 }
 
-// buildRequestBody builds the "waf_policy" body. In "owasp", a non-nil
-// pointer to a nil map or slice means "clear" for the caller, but
-// encoding/json would send null, which the API refuses.
-func buildRequestBody(opts any, owasp *OWASPOpts) (map[string]any, error) {
+// buildRequestBody builds the "waf_policy" body. A non-nil pointer to a nil
+// map or slice means "clear" for the caller, but encoding/json would send
+// null, which the API refuses.
+func buildRequestBody(opts any, customRules *[]CustomRule, owasp *OWASPOpts) (map[string]any, error) {
 	b, err := gophercloud.BuildRequestBody(opts, "waf_policy")
-	if err != nil || owasp == nil {
+	if err != nil {
 		return b, err
 	}
-	o, ok := b["waf_policy"].(map[string]any)["owasp"].(map[string]any)
-	if !ok {
+	policy := b["waf_policy"].(map[string]any)
+	if customRules != nil && *customRules == nil {
+		policy["custom_rules"] = []any{}
+	}
+	o, ok := policy["owasp"].(map[string]any)
+	if owasp == nil || !ok {
 		return b, nil
 	}
 	if owasp.RuleGroups != nil && *owasp.RuleGroups == nil {
@@ -250,13 +340,17 @@ type CreateOpts struct {
 	// FailMode is OPEN (the default) or CLOSED.
 	FailMode FailMode `json:"fail_mode,omitempty"`
 
+	// CustomRules are the custom rules, in their order of evaluation. The
+	// default is no custom rule.
+	CustomRules []CustomRule `json:"custom_rules,omitempty"`
+
 	// OWASP holds the OWASP CRS settings.
 	OWASP *OWASPOpts `json:"owasp,omitempty"`
 }
 
 // ToWAFPolicyCreateMap builds a request body from CreateOpts.
 func (opts CreateOpts) ToWAFPolicyCreateMap() (map[string]any, error) {
-	return buildRequestBody(opts, opts.OWASP)
+	return buildRequestBody(opts, nil, opts.OWASP)
 }
 
 // Create is an operation which stores a new WAF policy, at revision 1.
@@ -308,13 +402,18 @@ type UpdateOpts struct {
 	// FailMode is OPEN or CLOSED.
 	FailMode FailMode `json:"fail_mode,omitempty"`
 
+	// CustomRules replaces the stored list, in the order of evaluation. A
+	// pointer to an empty slice removes every custom rule. A nil pointer
+	// leaves the stored list unchanged.
+	CustomRules *[]CustomRule `json:"custom_rules,omitempty"`
+
 	// OWASP holds the OWASP CRS settings to change.
 	OWASP *OWASPOpts `json:"owasp,omitempty"`
 }
 
 // ToWAFPolicyUpdateMap builds a request body from UpdateOpts.
 func (opts UpdateOpts) ToWAFPolicyUpdateMap() (map[string]any, error) {
-	return buildRequestBody(opts, opts.OWASP)
+	return buildRequestBody(opts, opts.CustomRules, opts.OWASP)
 }
 
 // Update is an operation which modifies the attributes of the specified

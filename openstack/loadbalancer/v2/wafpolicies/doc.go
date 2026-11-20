@@ -8,6 +8,12 @@ incremented by each accepted Update or Restore. When a Load Balancer uses the
 policy, a change is pushed asynchronously: poll loadbalancers.GetWAFStatus
 until its status is ACTIVE and its applied revision is the new revision.
 
+A policy holds custom rules and OWASP CRS settings. The custom rules run
+first, in the order of the list: a matching ALLOW rule ends the inspection of
+the request, a matching BLOCK rule answers its status at once, and a matching
+LOG_ONLY rule is logged. Package wafmodules gives the condition types, their
+compare types, the limits and the whole evaluation order.
+
 Example to List WAF Policies
 
 	listOpts := wafpolicies.ListOpts{
@@ -34,7 +40,21 @@ Example to Create a WAF Policy
 		Name:        "api-strict",
 		Description: "Blocking policy for the API",
 		Mode:        wafpolicies.ModeBlock,
+		CustomRules: []wafpolicies.CustomRule{
+			{
+				Name:   "allow-office",
+				Action: wafpolicies.CustomRuleActionAllow,
+				Conditions: []wafpolicies.CustomRuleCondition{
+					{
+						Type:        wafpolicies.ConditionTypeSourceIP,
+						CompareType: wafpolicies.CompareTypeInCIDR,
+						Values:      []string{"203.0.113.0/24"},
+					},
+				},
+			},
+		},
 		OWASP: &wafpolicies.OWASPOpts{
+			CRSVersion:    "4.25.0",
 			ParanoiaLevel: 2,
 			RuleGroups: &map[string]wafpolicies.RuleAction{
 				"php": wafpolicies.RuleActionOff,
@@ -87,14 +107,51 @@ Only the fields that are set are sent. The revision is the one that was read.
 		panic(err)
 	}
 
-# Example to Clear the Rule Overrides, Exclusions and Rule Groups of a WAF Policy
+# Example to Change the Custom Rules of a WAF Policy
+
+The list that is sent replaces the stored one, and its order is the order of
+evaluation. To add, remove or move a rule, send the whole new list. Here a
+rule is put before the rules that were read.
+
+	policyID := "5b1f7c3e-0d6c-4f86-9a0e-3c2f4b7d9a10"
+	rules := append([]wafpolicies.CustomRule{
+		{
+			Name:   "admin-get-only",
+			Action: wafpolicies.CustomRuleActionBlock,
+			Conditions: []wafpolicies.CustomRuleCondition{
+				{
+					Type:        wafpolicies.ConditionTypePath,
+					CompareType: wafpolicies.CompareTypeStartsWith,
+					Values:      []string{"/admin"},
+				},
+				{
+					Type:        wafpolicies.ConditionTypeMethod,
+					CompareType: wafpolicies.CompareTypeEqualTo,
+					Values:      []string{"GET"},
+					Invert:      true,
+				},
+			},
+		},
+	}, policy.CustomRules...)
+	updateOpts := wafpolicies.UpdateOpts{
+		Revision:    policy.Revision,
+		CustomRules: &rules,
+	}
+
+	policy, err := wafpolicies.Update(context.TODO(), lbClient, policyID, updateOpts).Extract()
+	if err != nil {
+		panic(err)
+	}
+
+# Example to Clear the Custom Rules, Rule Overrides, Exclusions and Rule Groups of a WAF Policy
 
 A pointer to an empty list or map is sent as such and clears the stored one.
 A nil pointer leaves the stored one unchanged.
 
 	policyID := "5b1f7c3e-0d6c-4f86-9a0e-3c2f4b7d9a10"
 	updateOpts := wafpolicies.UpdateOpts{
-		Revision: policy.Revision,
+		Revision:    policy.Revision,
+		CustomRules: &[]wafpolicies.CustomRule{},
 		OWASP: &wafpolicies.OWASPOpts{
 			RuleOverrides: &[]wafpolicies.RuleOverride{},
 			Exclusions:    &[]wafpolicies.Exclusion{},

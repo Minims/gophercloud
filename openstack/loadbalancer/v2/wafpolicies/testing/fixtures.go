@@ -11,7 +11,36 @@ import (
 	"github.com/gophercloud/gophercloud/v2/testhelper/client"
 )
 
+// customRulesBody holds the three example rules of the API contract, as the
+// API returns them: no status without BLOCK, no key without a keyed type.
+const customRulesBody = `[
+				{
+					"name": "allow-office",
+					"action": "ALLOW",
+					"conditions": [
+						{"type": "SOURCE_IP", "compare_type": "IN_CIDR", "values": ["203.0.113.0/24", "2001:db8:42::/48"], "invert": false}
+					]
+				},
+				{
+					"name": "admin-get-only",
+					"action": "BLOCK",
+					"status": 403,
+					"conditions": [
+						{"type": "PATH", "compare_type": "STARTS_WITH", "values": ["/admin"], "invert": false},
+						{"type": "METHOD", "compare_type": "EQUAL_TO", "values": ["GET"], "invert": true}
+					]
+				},
+				{
+					"name": "log-debug-header",
+					"action": "LOG_ONLY",
+					"conditions": [
+						{"type": "HEADER", "key": "X-Debug", "compare_type": "EQUAL_TO", "values": ["1", "true"], "invert": false}
+					]
+				}
+			]`
+
 const owaspBody = `{
+				"crs_version": "4.25.0",
 				"paranoia_level": %d,
 				"anomaly_threshold": 5,
 				"outbound_anomaly_threshold": 4,
@@ -41,6 +70,7 @@ var WAFPoliciesListBody = fmt.Sprintf(`
 			"mode": "LOG_ONLY",
 			"profile": "generic",
 			"fail_mode": "OPEN",
+			"custom_rules": %s,
 			"owasp": %s,
 			"revision": 4,
 			"provisioning_status": "ACTIVE",
@@ -57,6 +87,7 @@ var WAFPoliciesListBody = fmt.Sprintf(`
 			"mode": "BLOCK",
 			"profile": "generic",
 			"fail_mode": "OPEN",
+			"custom_rules": %s,
 			"owasp": %s,
 			"revision": 1,
 			"provisioning_status": "ACTIVE",
@@ -67,7 +98,7 @@ var WAFPoliciesListBody = fmt.Sprintf(`
 	],
 	"waf_policies_links": []
 }
-`, fmt.Sprintf(owaspBody, 1), fmt.Sprintf(owaspBody, 2))
+`, customRulesBody, fmt.Sprintf(owaspBody, 1), "[]", fmt.Sprintf(owaspBody, 2))
 
 // SingleWAFPolicyBody is the canned body of a Get request on an existing WAF policy.
 var SingleWAFPolicyBody = fmt.Sprintf(`
@@ -81,6 +112,7 @@ var SingleWAFPolicyBody = fmt.Sprintf(`
 		"mode": "LOG_ONLY",
 		"profile": "generic",
 		"fail_mode": "OPEN",
+		"custom_rules": %s,
 		"owasp": %s,
 		"revision": 4,
 		"provisioning_status": "ACTIVE",
@@ -89,7 +121,10 @@ var SingleWAFPolicyBody = fmt.Sprintf(`
 		"updated_at": "2026-11-04T10:40:51"
 	}
 }
-`, fmt.Sprintf(owaspBody, 1))
+`, customRulesBody, fmt.Sprintf(owaspBody, 1))
+
+// LabWAFPolicyBody is a lab answer of 2026-11-20 to a Get request.
+const LabWAFPolicyBody = `{"waf_policy": {"id": "ac1fc865-9934-41b6-b88d-384f2af4e6f9", "project_id": "74b602d0f398486080656c5235f08b68", "name": "default-a182f053-5a7c-453d-9125-d1f972f561a1", "description": "reload 4", "mode": "BLOCK", "profile": "generic", "fail_mode": "OPEN", "custom_rules": [], "owasp": {"crs_version": "4.25.0", "paranoia_level": 1, "anomaly_threshold": 5, "outbound_anomaly_threshold": 4, "response_inspection": "OFF", "response_decompression": "OFF", "rule_groups": {}, "rule_overrides": [], "exclusions": []}, "revision": 144, "provisioning_status": "ACTIVE", "loadbalancers": [{"id": "a182f053-5a7c-453d-9125-d1f972f561a1"}], "created_at": "2026-11-20T13:29:18", "updated_at": "2026-11-20T17:21:03", "tenant_id": "74b602d0f398486080656c5235f08b68"}}`
 
 // PostWAFPolicyBody is the canned body of a Create request response.
 var PostWAFPolicyBody = fmt.Sprintf(`
@@ -103,6 +138,7 @@ var PostWAFPolicyBody = fmt.Sprintf(`
 		"mode": "BLOCK",
 		"profile": "generic",
 		"fail_mode": "OPEN",
+		"custom_rules": %s,
 		"owasp": %s,
 		"revision": 1,
 		"provisioning_status": "ACTIVE",
@@ -111,7 +147,7 @@ var PostWAFPolicyBody = fmt.Sprintf(`
 		"updated_at": null
 	}
 }
-`, fmt.Sprintf(owaspBody, 2))
+`, "[]", fmt.Sprintf(owaspBody, 2))
 
 // PutWAFPolicyBody is the canned body of an Update or a Restore request response.
 var PutWAFPolicyBody = fmt.Sprintf(`
@@ -125,6 +161,7 @@ var PutWAFPolicyBody = fmt.Sprintf(`
 		"mode": "BLOCK",
 		"profile": "generic",
 		"fail_mode": "OPEN",
+		"custom_rules": %s,
 		"owasp": %s,
 		"revision": 5,
 		"provisioning_status": "PENDING_UPDATE",
@@ -133,7 +170,7 @@ var PutWAFPolicyBody = fmt.Sprintf(`
 		"updated_at": "2026-11-04T10:41:00"
 	}
 }
-`, fmt.Sprintf(owaspBody, 2))
+`, customRulesBody, fmt.Sprintf(owaspBody, 2))
 
 // RevisionsListBody contains the canned body of a revision list response.
 var RevisionsListBody = fmt.Sprintf(`
@@ -144,6 +181,7 @@ var RevisionsListBody = fmt.Sprintf(`
 			"mode": "BLOCK",
 			"profile": "generic",
 			"fail_mode": "OPEN",
+			"custom_rules": %s,
 			"owasp": %s,
 			"created_at": "2026-11-04T10:41:00"
 		},
@@ -152,12 +190,13 @@ var RevisionsListBody = fmt.Sprintf(`
 			"mode": "LOG_ONLY",
 			"profile": "generic",
 			"fail_mode": "OPEN",
+			"custom_rules": %s,
 			"owasp": %s,
 			"created_at": "2026-11-04T10:40:51"
 		}
 	]
 }
-`, fmt.Sprintf(owaspBody, 2), fmt.Sprintf(owaspBody, 1))
+`, customRulesBody, fmt.Sprintf(owaspBody, 2), customRulesBody, fmt.Sprintf(owaspBody, 1))
 
 // StaleRevisionBody is the fault body of an Update with a stale revision.
 const StaleRevisionBody = `{"faultcode": "Client", "faultstring": "Revision 4 is not the current revision 5 of waf_policy 5b1f7c3e-0d6c-4f86-9a0e-3c2f4b7d9a10.", "debuginfo": null}`
@@ -165,8 +204,37 @@ const StaleRevisionBody = `{"faultcode": "Client", "faultstring": "Revision 4 is
 // PolicyPendingBody is the fault body of an Update on a policy that is being applied.
 const PolicyPendingBody = `{"faultcode": "Client", "faultstring": "waf_policy 5b1f7c3e-0d6c-4f86-9a0e-3c2f4b7d9a10 is immutable and cannot be updated.", "debuginfo": null}`
 
+func customRules() []wafpolicies.CustomRule {
+	return []wafpolicies.CustomRule{
+		{
+			Name:   "allow-office",
+			Action: wafpolicies.CustomRuleActionAllow,
+			Conditions: []wafpolicies.CustomRuleCondition{
+				{Type: wafpolicies.ConditionTypeSourceIP, CompareType: wafpolicies.CompareTypeInCIDR, Values: []string{"203.0.113.0/24", "2001:db8:42::/48"}},
+			},
+		},
+		{
+			Name:   "admin-get-only",
+			Action: wafpolicies.CustomRuleActionBlock,
+			Status: 403,
+			Conditions: []wafpolicies.CustomRuleCondition{
+				{Type: wafpolicies.ConditionTypePath, CompareType: wafpolicies.CompareTypeStartsWith, Values: []string{"/admin"}},
+				{Type: wafpolicies.ConditionTypeMethod, CompareType: wafpolicies.CompareTypeEqualTo, Values: []string{"GET"}, Invert: true},
+			},
+		},
+		{
+			Name:   "log-debug-header",
+			Action: wafpolicies.CustomRuleActionLogOnly,
+			Conditions: []wafpolicies.CustomRuleCondition{
+				{Type: wafpolicies.ConditionTypeHeader, Key: "X-Debug", CompareType: wafpolicies.CompareTypeEqualTo, Values: []string{"1", "true"}},
+			},
+		},
+	}
+}
+
 func owasp(paranoiaLevel int) wafpolicies.OWASP {
 	return wafpolicies.OWASP{
+		CRSVersion:               "4.25.0",
 		ParanoiaLevel:            paranoiaLevel,
 		AnomalyThreshold:         5,
 		OutboundAnomalyThreshold: 4,
@@ -201,6 +269,7 @@ var (
 		Mode:               wafpolicies.ModeLogOnly,
 		Profile:            "generic",
 		FailMode:           wafpolicies.FailModeOpen,
+		CustomRules:        customRules(),
 		OWASP:              owasp(1),
 		Revision:           4,
 		ProvisioningStatus: wafpolicies.ProvisioningStatusActive,
@@ -216,6 +285,7 @@ var (
 		Mode:               wafpolicies.ModeBlock,
 		Profile:            "generic",
 		FailMode:           wafpolicies.FailModeOpen,
+		CustomRules:        []wafpolicies.CustomRule{},
 		OWASP:              owasp(2),
 		Revision:           1,
 		ProvisioningStatus: wafpolicies.ProvisioningStatusActive,
@@ -229,6 +299,7 @@ var (
 		Mode:               wafpolicies.ModeBlock,
 		Profile:            "generic",
 		FailMode:           wafpolicies.FailModeOpen,
+		CustomRules:        customRules(),
 		OWASP:              owasp(2),
 		Revision:           5,
 		ProvisioningStatus: wafpolicies.ProvisioningStatusPendingUpdate,
@@ -237,20 +308,22 @@ var (
 		UpdatedAt:          time.Date(2026, 11, 4, 10, 41, 0, 0, time.UTC),
 	}
 	RevisionFive = wafpolicies.Revision{
-		Revision:  5,
-		Mode:      wafpolicies.ModeBlock,
-		Profile:   "generic",
-		FailMode:  wafpolicies.FailModeOpen,
-		OWASP:     owasp(2),
-		CreatedAt: time.Date(2026, 11, 4, 10, 41, 0, 0, time.UTC),
+		Revision:    5,
+		Mode:        wafpolicies.ModeBlock,
+		Profile:     "generic",
+		FailMode:    wafpolicies.FailModeOpen,
+		CustomRules: customRules(),
+		OWASP:       owasp(2),
+		CreatedAt:   time.Date(2026, 11, 4, 10, 41, 0, 0, time.UTC),
 	}
 	RevisionFour = wafpolicies.Revision{
-		Revision:  4,
-		Mode:      wafpolicies.ModeLogOnly,
-		Profile:   "generic",
-		FailMode:  wafpolicies.FailModeOpen,
-		OWASP:     owasp(1),
-		CreatedAt: time.Date(2026, 11, 4, 10, 40, 51, 0, time.UTC),
+		Revision:    4,
+		Mode:        wafpolicies.ModeLogOnly,
+		Profile:     "generic",
+		FailMode:    wafpolicies.FailModeOpen,
+		CustomRules: customRules(),
+		OWASP:       owasp(1),
+		CreatedAt:   time.Date(2026, 11, 4, 10, 40, 51, 0, time.UTC),
 	}
 )
 
@@ -292,6 +365,7 @@ func HandleWAFPolicyCreationSuccessfully(t *testing.T, fakeServer th.FakeServer,
 				"profile": "generic",
 				"fail_mode": "OPEN",
 				"owasp": {
+					"crs_version": "4.25.0",
 					"paranoia_level": 2,
 					"anomaly_threshold": 5,
 					"rule_groups": {"php": "OFF", "protocol": "LOG_ONLY"},

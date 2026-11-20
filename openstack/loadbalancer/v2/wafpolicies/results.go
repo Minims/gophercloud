@@ -24,6 +24,9 @@ const (
 
 // OWASP holds the stored OWASP CRS settings of a WAF policy.
 type OWASP struct {
+	// CRSVersion is the version of the OWASP CRS the policy runs.
+	CRSVersion string `json:"crs_version"`
+
 	// ParanoiaLevel is the CRS paranoia level, from 1 to 4.
 	ParanoiaLevel int `json:"paranoia_level"`
 
@@ -80,6 +83,9 @@ type WAFPolicy struct {
 	// FailMode is OPEN or CLOSED.
 	FailMode FailMode `json:"fail_mode"`
 
+	// CustomRules are the custom rules, in their order of evaluation.
+	CustomRules []CustomRule `json:"custom_rules"`
+
 	// OWASP holds the OWASP CRS settings.
 	OWASP OWASP `json:"owasp"`
 
@@ -130,6 +136,9 @@ type Revision struct {
 
 	// FailMode is OPEN or CLOSED.
 	FailMode FailMode `json:"fail_mode"`
+
+	// CustomRules are the custom rules, in their order of evaluation.
+	CustomRules []CustomRule `json:"custom_rules"`
 
 	// OWASP holds the OWASP CRS settings.
 	OWASP OWASP `json:"owasp"`

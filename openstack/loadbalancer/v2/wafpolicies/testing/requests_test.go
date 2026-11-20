@@ -2,6 +2,8 @@ package testing
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"testing"
 
@@ -81,6 +83,7 @@ func TestCreateWAFPolicy(t *testing.T) {
 		Profile:     "generic",
 		FailMode:    wafpolicies.FailModeOpen,
 		OWASP: &wafpolicies.OWASPOpts{
+			CRSVersion:       "4.25.0",
 			ParanoiaLevel:    2,
 			AnomalyThreshold: 5,
 			RuleGroups: &map[string]wafpolicies.RuleAction{
@@ -114,6 +117,12 @@ func TestCreateWAFPolicyMinimal(t *testing.T) {
 	th.AssertJSONEquals(t, `{"waf_policy": {"name": "api-strict"}}`, actual)
 }
 
+func TestCreateWAFPolicyCustomRules(t *testing.T) {
+	actual, err := wafpolicies.CreateOpts{Name: "api-strict", CustomRules: customRules()}.ToWAFPolicyCreateMap()
+	th.AssertNoErr(t, err)
+	th.AssertJSONEquals(t, fmt.Sprintf(`{"waf_policy": {"name": "api-strict", "custom_rules": %s}}`, customRulesBody), actual)
+}
+
 func TestRequiredCreateOpts(t *testing.T) {
 	fakeServer := th.SetupHTTP()
 	defer fakeServer.Teardown()
@@ -135,6 +144,17 @@ func TestGetWAFPolicy(t *testing.T) {
 	}
 
 	th.CheckDeepEquals(t, WAFPolicyDefault, *actual)
+}
+
+func TestExtractLabWAFPolicy(t *testing.T) {
+	var res wafpolicies.GetResult
+	th.AssertNoErr(t, json.Unmarshal([]byte(LabWAFPolicyBody), &res.Body))
+	actual, err := res.Extract()
+	th.AssertNoErr(t, err)
+
+	th.AssertEquals(t, 144, actual.Revision)
+	th.AssertEquals(t, "4.25.0", actual.OWASP.CRSVersion)
+	th.CheckDeepEquals(t, []wafpolicies.CustomRule{}, actual.CustomRules)
 }
 
 func TestUpdateWAFPolicy(t *testing.T) {
@@ -159,6 +179,7 @@ func TestUpdateWAFPolicy(t *testing.T) {
 // An Update sends only the fields that are set, and sends an empty list or
 // map (never null) for a list or a map to clear.
 func TestUpdateWAFPolicyMap(t *testing.T) {
+	readRules := customRules()
 	name := "new-name"
 	description := ""
 	var nilOverrides []wafpolicies.RuleOverride
@@ -187,6 +208,26 @@ func TestUpdateWAFPolicyMap(t *testing.T) {
 				OutboundAnomalyThreshold: 8,
 			}},
 			expected: `{"waf_policy": {"revision": 4, "fail_mode": "CLOSED", "owasp": {"response_inspection": "ON", "response_decompression": "ON", "outbound_anomaly_threshold": 8}}}`,
+		},
+		{
+			name:     "CRS version",
+			opts:     wafpolicies.UpdateOpts{Revision: 4, OWASP: &wafpolicies.OWASPOpts{CRSVersion: "4.25.0"}},
+			expected: `{"waf_policy": {"revision": 4, "owasp": {"crs_version": "4.25.0"}}}`,
+		},
+		{
+			name:     "custom rules as they were read",
+			opts:     wafpolicies.UpdateOpts{Revision: 4, CustomRules: &readRules},
+			expected: fmt.Sprintf(`{"waf_policy": {"revision": 4, "custom_rules": %s}}`, customRulesBody),
+		},
+		{
+			name:     "clear the custom rules with an empty list",
+			opts:     wafpolicies.UpdateOpts{Revision: 4, CustomRules: &[]wafpolicies.CustomRule{}},
+			expected: `{"waf_policy": {"revision": 4, "custom_rules": []}}`,
+		},
+		{
+			name:     "clear the custom rules with a pointer to a nil list",
+			opts:     wafpolicies.UpdateOpts{Revision: 4, CustomRules: new([]wafpolicies.CustomRule), OWASP: &wafpolicies.OWASPOpts{ParanoiaLevel: 2}},
+			expected: `{"waf_policy": {"revision": 4, "custom_rules": [], "owasp": {"paranoia_level": 2}}}`,
 		},
 		{
 			name: "clear with empty values",

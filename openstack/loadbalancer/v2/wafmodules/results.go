@@ -83,6 +83,51 @@ type Limits struct {
 	// ExclusionCollections are the collections accepted in the targets of
 	// an exclusion.
 	ExclusionCollections []string `json:"exclusion_collections"`
+
+	// CustomRules is the maximum number of custom rules of a policy.
+	CustomRules int `json:"custom_rules"`
+
+	// CustomRuleConditions is the maximum number of conditions of a custom
+	// rule.
+	CustomRuleConditions int `json:"custom_rule_conditions"`
+
+	// CustomRuleValues is the maximum number of values of a condition.
+	CustomRuleValues int `json:"custom_rule_values"`
+
+	// CustomRuleValueLength is the maximum length of a text value.
+	CustomRuleValueLength int `json:"custom_rule_value_length"`
+}
+
+// ConditionType is a condition type of the custom rules.
+type ConditionType struct {
+	// Type is the type of a condition: SOURCE_IP, METHOD, ...
+	Type string `json:"type"`
+
+	// Key tells whether a condition of this type takes a key.
+	Key bool `json:"key"`
+
+	// CompareTypes are the compare types a condition of this type accepts.
+	CompareTypes []string `json:"compare_types"`
+}
+
+// CustomRules is what the custom rules of a WAF policy accept.
+type CustomRules struct {
+	Actions []string `json:"actions"`
+
+	// Statuses are the HTTP statuses a BLOCK rule may answer.
+	Statuses       []int           `json:"statuses"`
+	ConditionTypes []ConditionType `json:"condition_types"`
+
+	// Methods are the values a METHOD condition accepts.
+	Methods []string `json:"methods"`
+}
+
+// Stage is one stage of the evaluation of a request by a WAF policy.
+type Stage struct {
+	// Stage is the name of the stage, a field of the policy when there is
+	// one: "mode", "custom_rules", "owasp.exclusions", ...
+	Stage       string `json:"stage"`
+	Description string `json:"description"`
 }
 
 // WAFModules is the WAF catalogue: what a WAF policy may refer to.
@@ -90,8 +135,12 @@ type WAFModules struct {
 	// Engine is the name of the WAF engine.
 	Engine string `json:"engine"`
 
-	// CRSVersion is the version of the OWASP CRS.
+	// CRSVersion is the version of the OWASP CRS a new policy takes. The
+	// profiles, rule groups and rules below are those of this version.
 	CRSVersion string `json:"crs_version"`
+
+	// CRSVersions are the versions a policy may name.
+	CRSVersions []string `json:"crs_versions"`
 
 	Profiles   []Profile   `json:"profiles"`
 	RuleGroups []RuleGroup `json:"rule_groups"`
@@ -99,6 +148,12 @@ type WAFModules struct {
 	// Rules are sorted by rule ID.
 	Rules  []Rule `json:"rules"`
 	Limits Limits `json:"limits"`
+
+	// CustomRules is what the custom rules of a policy accept.
+	CustomRules CustomRules `json:"custom_rules"`
+
+	// EvaluationOrder lists what a request goes through, in order.
+	EvaluationOrder []Stage `json:"evaluation_order"`
 }
 
 // GetResult represents the result of a get operation. Call its Extract

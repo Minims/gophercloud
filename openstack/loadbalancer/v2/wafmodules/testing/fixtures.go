@@ -11,11 +11,13 @@ import (
 )
 
 // WAFModulesBody is the canned body of a Get request on the WAF catalogue.
+// The limits and the custom rules are those of a lab answer of 2026-11-20.
 const WAFModulesBody = `
 {
 	"waf_modules": {
 		"engine": "waf-engine",
 		"crs_version": "4.25.0",
+		"crs_versions": ["4.25.0"],
 		"profiles": [
 			{"name": "generic", "description": "Any web application", "default_paranoia_level": 1},
 			{"name": "wordpress", "description": "WordPress sites (CRS WordPress plugin)", "default_paranoia_level": 1}
@@ -57,15 +59,40 @@ const WAFModulesBody = `
 			"exclusion_rule_ids": 50,
 			"exclusion_match_types": ["PATH", "HOST_NAME"],
 			"exclusion_compare_types": ["EQUAL_TO", "STARTS_WITH"],
-			"exclusion_collections": ["ARGS", "ARGS_NAMES", "REQUEST_COOKIES", "REQUEST_HEADERS"]
-		}
+			"exclusion_collections": ["ARGS", "ARGS_NAMES", "REQUEST_COOKIES", "REQUEST_HEADERS"],
+			"custom_rules": 100,
+			"custom_rule_conditions": 8,
+			"custom_rule_values": 64,
+			"custom_rule_value_length": 256
+		},
+		"custom_rules": {
+			"actions": ["BLOCK", "LOG_ONLY", "ALLOW"],
+			"statuses": [403],
+			"condition_types": [
+				{"type": "SOURCE_IP", "key": false, "compare_types": ["IN_CIDR"]},
+				{"type": "METHOD", "key": false, "compare_types": ["EQUAL_TO"]},
+				{"type": "HOST_NAME", "key": false, "compare_types": ["EQUAL_TO", "ENDS_WITH"]},
+				{"type": "PATH", "key": false, "compare_types": ["EQUAL_TO", "STARTS_WITH", "ENDS_WITH", "CONTAINS"]},
+				{"type": "HEADER", "key": true, "compare_types": ["EQUAL_TO", "STARTS_WITH", "ENDS_WITH", "CONTAINS"]},
+				{"type": "COOKIE", "key": true, "compare_types": ["EQUAL_TO", "STARTS_WITH", "ENDS_WITH", "CONTAINS"]},
+				{"type": "QUERY_ARG", "key": true, "compare_types": ["EQUAL_TO", "STARTS_WITH", "ENDS_WITH", "CONTAINS"]}
+			],
+			"methods": ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "CONNECT", "TRACE"]
+		},
+		"evaluation_order": [
+			{"stage": "custom_rules", "description": "On the request headers, in the order of the list."},
+			{"stage": "owasp.exclusions", "description": "Remove OWASP rules, or targets of them, for the requests they match."}
+		]
 	}
 }
 `
 
+var stringCompareTypes = []string{"EQUAL_TO", "STARTS_WITH", "ENDS_WITH", "CONTAINS"}
+
 var WAFModules = wafmodules.WAFModules{
-	Engine:     "waf-engine",
-	CRSVersion: "4.25.0",
+	Engine:      "waf-engine",
+	CRSVersion:  "4.25.0",
+	CRSVersions: []string{"4.25.0"},
 	Profiles: []wafmodules.Profile{
 		{Name: "generic", Description: "Any web application", DefaultParanoiaLevel: 1},
 		{Name: "wordpress", Description: "WordPress sites (CRS WordPress plugin)", DefaultParanoiaLevel: 1},
@@ -94,6 +121,28 @@ var WAFModules = wafmodules.WAFModules{
 		ExclusionMatchTypes:            []string{"PATH", "HOST_NAME"},
 		ExclusionCompareTypes:          []string{"EQUAL_TO", "STARTS_WITH"},
 		ExclusionCollections:           []string{"ARGS", "ARGS_NAMES", "REQUEST_COOKIES", "REQUEST_HEADERS"},
+		CustomRules:                    100,
+		CustomRuleConditions:           8,
+		CustomRuleValues:               64,
+		CustomRuleValueLength:          256,
+	},
+	CustomRules: wafmodules.CustomRules{
+		Actions:  []string{"BLOCK", "LOG_ONLY", "ALLOW"},
+		Statuses: []int{403},
+		ConditionTypes: []wafmodules.ConditionType{
+			{Type: "SOURCE_IP", CompareTypes: []string{"IN_CIDR"}},
+			{Type: "METHOD", CompareTypes: []string{"EQUAL_TO"}},
+			{Type: "HOST_NAME", CompareTypes: []string{"EQUAL_TO", "ENDS_WITH"}},
+			{Type: "PATH", CompareTypes: stringCompareTypes},
+			{Type: "HEADER", Key: true, CompareTypes: stringCompareTypes},
+			{Type: "COOKIE", Key: true, CompareTypes: stringCompareTypes},
+			{Type: "QUERY_ARG", Key: true, CompareTypes: stringCompareTypes},
+		},
+		Methods: []string{"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "CONNECT", "TRACE"},
+	},
+	EvaluationOrder: []wafmodules.Stage{
+		{Stage: "custom_rules", Description: "On the request headers, in the order of the list."},
+		{Stage: "owasp.exclusions", Description: "Remove OWASP rules, or targets of them, for the requests they match."},
 	},
 }
 

@@ -17,8 +17,9 @@ const (
 	// ProvisioningStatusPendingUpdate means that a revision is being pushed:
 	// the policy cannot be changed.
 	ProvisioningStatusPendingUpdate ProvisioningStatus = "PENDING_UPDATE"
-	// ProvisioningStatusError means that an amphora refused the last
-	// revision. The policy can be changed.
+	// ProvisioningStatusError means that the last revision was not applied:
+	// an amphora refused it, or the reload of its HAProxy failed. The policy
+	// can be changed.
 	ProvisioningStatusError ProvisioningStatus = "ERROR"
 )
 

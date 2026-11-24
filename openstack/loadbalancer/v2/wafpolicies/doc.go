@@ -89,10 +89,10 @@ Example to Get a WAF Policy
 		panic(err)
 	}
 
-# Example to Update a WAF Policy
+Example to Update a WAF Policy
 
-Only the fields that are set are sent. The revision is the one that was read.
-
+	// Only the fields that are set are sent. The revision is the one that
+	// was read.
 	policyID := "5b1f7c3e-0d6c-4f86-9a0e-3c2f4b7d9a10"
 	updateOpts := wafpolicies.UpdateOpts{
 		Revision: policy.Revision,
@@ -107,12 +107,11 @@ Only the fields that are set are sent. The revision is the one that was read.
 		panic(err)
 	}
 
-# Example to Change the Custom Rules of a WAF Policy
+Example to Change the Custom Rules of a WAF Policy
 
-The list that is sent replaces the stored one, and its order is the order of
-evaluation. To add, remove or move a rule, send the whole new list. Here a
-rule is put before the rules that were read.
-
+	// The list that is sent replaces the stored one, and its order is the
+	// order of evaluation. To add, remove or move a rule, send the whole new
+	// list. Here a rule is put before the rules that were read.
 	policyID := "5b1f7c3e-0d6c-4f86-9a0e-3c2f4b7d9a10"
 	rules := append([]wafpolicies.CustomRule{
 		{
@@ -143,11 +142,10 @@ rule is put before the rules that were read.
 		panic(err)
 	}
 
-# Example to Clear the Custom Rules, Rule Overrides, Exclusions and Rule Groups of a WAF Policy
+Example to Clear the Custom Rules, Rule Overrides, Exclusions and Rule Groups of a WAF Policy
 
-A pointer to an empty list or map is sent as such and clears the stored one.
-A nil pointer leaves the stored one unchanged.
-
+	// A pointer to an empty list or map is sent as such and clears the
+	// stored one. A nil pointer leaves the stored one unchanged.
 	policyID := "5b1f7c3e-0d6c-4f86-9a0e-3c2f4b7d9a10"
 	updateOpts := wafpolicies.UpdateOpts{
 		Revision:    policy.Revision,

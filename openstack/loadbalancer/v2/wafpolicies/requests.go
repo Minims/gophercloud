@@ -15,7 +15,9 @@ const (
 	ModeOff Mode = "OFF"
 	// ModeLogOnly logs the rules that match and blocks nothing.
 	ModeLogOnly Mode = "LOG_ONLY"
-	// ModeBlock answers 403 to a request over the anomaly threshold.
+	// ModeBlock refuses what the rules block: a request or, with response
+	// inspection, a response over its anomaly threshold, and a request that
+	// matches a BLOCK custom rule.
 	ModeBlock Mode = "BLOCK"
 )
 

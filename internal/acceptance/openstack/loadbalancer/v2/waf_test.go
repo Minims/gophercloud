@@ -1,4 +1,7 @@
-//go:build acceptance || networking || loadbalancer || waf
+// Tag waf only: the WAF API is an OVH extension, so the functional jobs of the
+// other tags would fail on an Octavia without it.
+//
+//go:build waf
 
 package v2
 
@@ -6,6 +9,7 @@ import (
 	"context"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -58,13 +62,29 @@ func TestWAFModulesGet(t *testing.T) {
 	modules, err := wafmodules.Get(context.TODO(), client).Extract()
 	th.AssertNoErr(t, err)
 
-	t.Logf("engine %s, CRS %s, %d profiles, %d rule groups, %d rules", modules.Engine, modules.CRSVersion,
-		len(modules.Profiles), len(modules.RuleGroups), len(modules.Rules))
+	t.Logf("engine %s, CRS %s of %v, %d profiles, %d rule groups, %d rules", modules.Engine, modules.CRSVersion,
+		modules.CRSVersions, len(modules.Profiles), len(modules.RuleGroups), len(modules.Rules))
 	tools.PrintResource(t, modules.Limits)
+	tools.PrintResource(t, modules.CustomRules)
+	tools.PrintResource(t, modules.EvaluationOrder)
 
 	if len(modules.RuleGroups) == 0 || len(modules.Rules) == 0 {
 		t.Fatalf("Empty WAF catalogue")
 	}
+	// The version a new policy takes is one a policy may name.
+	th.AssertEquals(t, true, slices.Contains(modules.CRSVersions, modules.CRSVersion))
+	th.AssertEquals(t, true, slices.Contains(modules.CustomRules.Actions, string(wafpolicies.CustomRuleActionAllow)))
+	th.AssertEquals(t, true, slices.Contains(modules.CustomRules.Statuses, http.StatusForbidden))
+	th.AssertEquals(t, true, slices.ContainsFunc(modules.CustomRules.ConditionTypes, func(c wafmodules.ConditionType) bool {
+		return c.Type == string(wafpolicies.ConditionTypeHeader) && c.Key
+	}))
+	th.AssertEquals(t, true, modules.Limits.CustomRules > 0 && modules.Limits.CustomRuleConditions > 0 &&
+		modules.Limits.CustomRuleValues > 0 && modules.Limits.CustomRuleValueLength > 0)
+	// The custom rules run before the OWASP rules.
+	stage := func(name string) int {
+		return slices.IndexFunc(modules.EvaluationOrder, func(s wafmodules.Stage) bool { return s.Stage == name })
+	}
+	th.AssertEquals(t, true, stage("custom_rules") >= 0 && stage("custom_rules") < stage("owasp_request_rules"))
 }
 
 func TestWAFPoliciesList(t *testing.T) {
@@ -85,15 +105,65 @@ func TestWAFPoliciesCRUD(t *testing.T) {
 	client := newWAFClient(t)
 	ctx := context.TODO()
 
+	modules, err := wafmodules.Get(ctx, client).Extract()
+	th.AssertNoErr(t, err)
+
+	// Written as the API returns them: a status on the BLOCK rule only, and
+	// the source addresses as CIDRs.
+	customRules := []wafpolicies.CustomRule{
+		{
+			Name:   "allow-office",
+			Action: wafpolicies.CustomRuleActionAllow,
+			Conditions: []wafpolicies.CustomRuleCondition{{
+				Type:        wafpolicies.ConditionTypeSourceIP,
+				CompareType: wafpolicies.CompareTypeInCIDR,
+				Values:      []string{"203.0.113.0/24", "2001:db8:42::/48"},
+			}},
+		},
+		{
+			Name:   "admin-get-only",
+			Action: wafpolicies.CustomRuleActionBlock,
+			Status: http.StatusForbidden,
+			Conditions: []wafpolicies.CustomRuleCondition{
+				{
+					Type:        wafpolicies.ConditionTypePath,
+					CompareType: wafpolicies.CompareTypeStartsWith,
+					Values:      []string{"/admin"},
+				},
+				{
+					Type:        wafpolicies.ConditionTypeMethod,
+					CompareType: wafpolicies.CompareTypeEqualTo,
+					Values:      []string{"GET"},
+					Invert:      true,
+				},
+			},
+		},
+		{
+			Name:   "log-debug-header",
+			Action: wafpolicies.CustomRuleActionLogOnly,
+			Conditions: []wafpolicies.CustomRuleCondition{{
+				Type:        wafpolicies.ConditionTypeHeader,
+				Key:         "X-Debug",
+				CompareType: wafpolicies.CompareTypeEqualTo,
+				Values:      []string{"1", "true"},
+			}},
+		},
+	}
+
 	createOpts := wafpolicies.CreateOpts{
 		Name:        tools.RandomString(wafPolicyPrefix, 8),
 		Description: "created by the gophercloud acceptance tests",
 		Mode:        wafpolicies.ModeLogOnly,
-		FailMode:    wafpolicies.FailModeOpen,
+		FailMode:    wafpolicies.FailModeClosed,
+		CustomRules: customRules,
 		OWASP: &wafpolicies.OWASPOpts{
-			ParanoiaLevel: 2,
-			RuleGroups:    &map[string]wafpolicies.RuleAction{"php": wafpolicies.RuleActionOff},
-			RuleOverrides: &[]wafpolicies.RuleOverride{{RuleID: 942100, Action: wafpolicies.RuleActionLogOnly}},
+			CRSVersion:               modules.CRSVersion,
+			ParanoiaLevel:            2,
+			OutboundAnomalyThreshold: 7,
+			ResponseInspection:       wafpolicies.SwitchOn,
+			ResponseDecompression:    wafpolicies.SwitchOn,
+			RuleGroups:               &map[string]wafpolicies.RuleAction{"php": wafpolicies.RuleActionOff},
+			RuleOverrides:            &[]wafpolicies.RuleOverride{{RuleID: 942100, Action: wafpolicies.RuleActionLogOnly}},
 			Exclusions: &[]wafpolicies.Exclusion{{
 				RuleIDs: []int{942100},
 				Targets: []string{"ARGS:json"},
@@ -107,14 +177,6 @@ func TestWAFPoliciesCRUD(t *testing.T) {
 	}
 
 	policy, err := wafpolicies.Create(ctx, client, createOpts).Extract()
-	if gophercloud.ResponseCodeIs(err, http.StatusBadRequest) {
-		// A deployment older than the fail mode refuses the field.
-		if fault, ok := wafpolicies.ExtractFault(err); ok && strings.Contains(fault.String, "fail_mode") {
-			t.Logf("fail_mode is unknown to this deployment (%s): creating without it", fault.String)
-			createOpts.FailMode = ""
-			policy, err = wafpolicies.Create(ctx, client, createOpts).Extract()
-		}
-	}
 	th.AssertNoErr(t, err)
 	t.Logf("Created WAF policy %s (%s)", policy.ID, policy.Name)
 	defer func() {
@@ -128,7 +190,13 @@ func TestWAFPoliciesCRUD(t *testing.T) {
 	tools.PrintResource(t, policy)
 	th.AssertEquals(t, 1, policy.Revision)
 	th.AssertEquals(t, wafpolicies.ProvisioningStatusActive, policy.ProvisioningStatus)
+	th.AssertEquals(t, wafpolicies.FailModeClosed, policy.FailMode)
+	th.AssertDeepEquals(t, customRules, policy.CustomRules)
+	th.AssertEquals(t, modules.CRSVersion, policy.OWASP.CRSVersion)
 	th.AssertEquals(t, 2, policy.OWASP.ParanoiaLevel)
+	th.AssertEquals(t, 7, policy.OWASP.OutboundAnomalyThreshold)
+	th.AssertEquals(t, wafpolicies.SwitchOn, policy.OWASP.ResponseInspection)
+	th.AssertEquals(t, wafpolicies.SwitchOn, policy.OWASP.ResponseDecompression)
 	th.AssertEquals(t, 1, len(policy.OWASP.Exclusions))
 
 	got, err := wafpolicies.Get(ctx, client, policy.ID).Extract()
@@ -144,9 +212,23 @@ func TestWAFPoliciesCRUD(t *testing.T) {
 	th.AssertEquals(t, true, wafpolicies.IsStaleRevision(err))
 	t.Logf("Stale revision refused: %v", err)
 
-	// An update that clears the lists and the map, and changes nothing else.
+	// The custom rules in another order: the list that is sent replaces the
+	// stored one, and nothing else changes.
+	reordered := slices.Clone(customRules)
+	slices.Reverse(reordered)
 	updated, err := wafpolicies.Update(ctx, client, policy.ID, wafpolicies.UpdateOpts{
-		Revision: policy.Revision,
+		Revision:    policy.Revision,
+		CustomRules: &reordered,
+	}).Extract()
+	th.AssertNoErr(t, err)
+	th.AssertEquals(t, 2, updated.Revision)
+	th.AssertDeepEquals(t, reordered, updated.CustomRules)
+	th.AssertDeepEquals(t, policy.OWASP, updated.OWASP)
+
+	// An update that clears the lists and the map, and changes nothing else.
+	updated, err = wafpolicies.Update(ctx, client, policy.ID, wafpolicies.UpdateOpts{
+		Revision:    updated.Revision,
+		CustomRules: &[]wafpolicies.CustomRule{},
 		OWASP: &wafpolicies.OWASPOpts{
 			RuleGroups:    &map[string]wafpolicies.RuleAction{},
 			RuleOverrides: &[]wafpolicies.RuleOverride{},
@@ -155,11 +237,14 @@ func TestWAFPoliciesCRUD(t *testing.T) {
 	}).Extract()
 	th.AssertNoErr(t, err)
 	tools.PrintResource(t, updated)
-	th.AssertEquals(t, 2, updated.Revision)
+	th.AssertEquals(t, 3, updated.Revision)
+	th.AssertEquals(t, 0, len(updated.CustomRules))
 	th.AssertEquals(t, 0, len(updated.OWASP.RuleGroups))
 	th.AssertEquals(t, 0, len(updated.OWASP.RuleOverrides))
 	th.AssertEquals(t, 0, len(updated.OWASP.Exclusions))
 	th.AssertEquals(t, 2, updated.OWASP.ParanoiaLevel)
+	th.AssertEquals(t, modules.CRSVersion, updated.OWASP.CRSVersion)
+	th.AssertEquals(t, wafpolicies.SwitchOn, updated.OWASP.ResponseInspection)
 	th.AssertEquals(t, policy.Name, updated.Name)
 	// No Load Balancer uses the policy: nothing to push.
 	th.AssertEquals(t, wafpolicies.ProvisioningStatusActive, updated.ProvisioningStatus)
@@ -168,18 +253,20 @@ func TestWAFPoliciesCRUD(t *testing.T) {
 	th.AssertNoErr(t, err)
 	revisions, err := wafpolicies.ExtractRevisions(allPages)
 	th.AssertNoErr(t, err)
-	th.AssertEquals(t, 2, len(revisions))
-	th.AssertEquals(t, 2, revisions[0].Revision)
-	th.AssertEquals(t, 1, revisions[1].Revision)
-	th.AssertDeepEquals(t, policy.OWASP, revisions[1].OWASP)
+	th.AssertEquals(t, 3, len(revisions))
+	th.AssertEquals(t, 3, revisions[0].Revision)
+	th.AssertEquals(t, 1, revisions[2].Revision)
+	th.AssertDeepEquals(t, reordered, revisions[1].CustomRules)
+	th.AssertDeepEquals(t, policy.OWASP, revisions[2].OWASP)
 
 	restored, err := wafpolicies.Restore(ctx, client, policy.ID, wafpolicies.RestoreOpts{
 		Revision:        updated.Revision,
 		RestoreRevision: 1,
 	}).Extract()
 	th.AssertNoErr(t, err)
-	th.AssertEquals(t, 3, restored.Revision)
+	th.AssertEquals(t, 4, restored.Revision)
 	th.AssertDeepEquals(t, policy.OWASP, restored.OWASP)
+	th.AssertDeepEquals(t, customRules, restored.CustomRules)
 
 	_, err = wafpolicies.Restore(ctx, client, policy.ID, wafpolicies.RestoreOpts{
 		Revision:        restored.Revision,
@@ -227,6 +314,16 @@ func TestWAFStatusGet(t *testing.T) {
 		policy, err := wafpolicies.Get(ctx, client, lb.WAFPolicyID).Extract()
 		th.AssertNoErr(t, err)
 		tools.PrintResource(t, policy)
+
+		roles := []loadbalancers.WAFAmphoraRole{loadbalancers.WAFAmphoraRoleMaster,
+			loadbalancers.WAFAmphoraRoleBackup, loadbalancers.WAFAmphoraRoleStandalone}
+		for _, amphora := range wafStatus.Amphorae {
+			th.AssertEquals(t, true, slices.Contains(roles, amphora.Role))
+			// An amphora announces the CRS versions of its image with a push.
+			if wafStatus.Status == loadbalancers.WAFStateActive {
+				th.AssertEquals(t, true, slices.Contains(amphora.CRSVersions, policy.OWASP.CRSVersion))
+			}
+		}
 	}
 	if !found {
 		t.Skip("No Load Balancer with a WAF policy")

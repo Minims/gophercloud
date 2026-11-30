@@ -84,6 +84,9 @@ type WAFPolicy struct {
 	// FailMode is OPEN or CLOSED.
 	FailMode FailMode `json:"fail_mode"`
 
+	// OversizeHandling is PASS or BLOCK.
+	OversizeHandling OversizeHandling `json:"oversize_handling"`
+
 	// CustomRules are the custom rules, in their order of evaluation.
 	CustomRules []CustomRule `json:"custom_rules"`
 
@@ -137,6 +140,9 @@ type Revision struct {
 
 	// FailMode is OPEN or CLOSED.
 	FailMode FailMode `json:"fail_mode"`
+
+	// OversizeHandling is PASS or BLOCK.
+	OversizeHandling OversizeHandling `json:"oversize_handling"`
 
 	// CustomRules are the custom rules, in their order of evaluation.
 	CustomRules []CustomRule `json:"custom_rules"`

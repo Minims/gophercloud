@@ -77,11 +77,12 @@ func TestCreateWAFPolicy(t *testing.T) {
 	HandleWAFPolicyCreationSuccessfully(t, fakeServer, PostWAFPolicyBody)
 
 	actual, err := wafpolicies.Create(context.TODO(), fake.ServiceClient(fakeServer), wafpolicies.CreateOpts{
-		Name:        "api-strict",
-		Description: "Blocking policy for the API",
-		Mode:        wafpolicies.ModeBlock,
-		Profile:     "generic",
-		FailMode:    wafpolicies.FailModeOpen,
+		Name:             "api-strict",
+		Description:      "Blocking policy for the API",
+		Mode:             wafpolicies.ModeBlock,
+		Profile:          "generic",
+		FailMode:         wafpolicies.FailModeOpen,
+		OversizeHandling: wafpolicies.OversizeHandlingPass,
 		OWASP: &wafpolicies.OWASPOpts{
 			CRSVersion:       "4.25.0",
 			ParanoiaLevel:    2,
@@ -202,12 +203,12 @@ func TestUpdateWAFPolicyMap(t *testing.T) {
 		},
 		{
 			name: "response inspection",
-			opts: wafpolicies.UpdateOpts{Revision: 4, FailMode: wafpolicies.FailModeClosed, OWASP: &wafpolicies.OWASPOpts{
+			opts: wafpolicies.UpdateOpts{Revision: 4, FailMode: wafpolicies.FailModeClosed, OversizeHandling: wafpolicies.OversizeHandlingBlock, OWASP: &wafpolicies.OWASPOpts{
 				ResponseInspection:       wafpolicies.SwitchOn,
 				ResponseDecompression:    wafpolicies.SwitchOn,
 				OutboundAnomalyThreshold: 8,
 			}},
-			expected: `{"waf_policy": {"revision": 4, "fail_mode": "CLOSED", "owasp": {"response_inspection": "ON", "response_decompression": "ON", "outbound_anomaly_threshold": 8}}}`,
+			expected: `{"waf_policy": {"revision": 4, "fail_mode": "CLOSED", "oversize_handling": "BLOCK", "owasp": {"response_inspection": "ON", "response_decompression": "ON", "outbound_anomaly_threshold": 8}}}`,
 		},
 		{
 			name:     "CRS version",

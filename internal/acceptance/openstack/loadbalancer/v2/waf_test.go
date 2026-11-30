@@ -151,11 +151,12 @@ func TestWAFPoliciesCRUD(t *testing.T) {
 	}
 
 	createOpts := wafpolicies.CreateOpts{
-		Name:        tools.RandomString(wafPolicyPrefix, 8),
-		Description: "created by the gophercloud acceptance tests",
-		Mode:        wafpolicies.ModeLogOnly,
-		FailMode:    wafpolicies.FailModeClosed,
-		CustomRules: customRules,
+		Name:             tools.RandomString(wafPolicyPrefix, 8),
+		Description:      "created by the gophercloud acceptance tests",
+		Mode:             wafpolicies.ModeLogOnly,
+		FailMode:         wafpolicies.FailModeClosed,
+		OversizeHandling: wafpolicies.OversizeHandlingBlock,
+		CustomRules:      customRules,
 		OWASP: &wafpolicies.OWASPOpts{
 			CRSVersion:               modules.CRSVersion,
 			ParanoiaLevel:            2,
@@ -191,6 +192,7 @@ func TestWAFPoliciesCRUD(t *testing.T) {
 	th.AssertEquals(t, 1, policy.Revision)
 	th.AssertEquals(t, wafpolicies.ProvisioningStatusActive, policy.ProvisioningStatus)
 	th.AssertEquals(t, wafpolicies.FailModeClosed, policy.FailMode)
+	th.AssertEquals(t, wafpolicies.OversizeHandlingBlock, policy.OversizeHandling)
 	th.AssertDeepEquals(t, customRules, policy.CustomRules)
 	th.AssertEquals(t, modules.CRSVersion, policy.OWASP.CRSVersion)
 	th.AssertEquals(t, 2, policy.OWASP.ParanoiaLevel)

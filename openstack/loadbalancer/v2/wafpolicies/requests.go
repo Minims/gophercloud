@@ -31,6 +31,18 @@ const (
 	FailModeClosed FailMode = "CLOSED"
 )
 
+// OversizeHandling is what happens to a request whose body is larger than
+// the inspected size.
+type OversizeHandling string
+
+const (
+	// OversizeHandlingPass lets the request go on: its body is not
+	// inspected.
+	OversizeHandlingPass OversizeHandling = "PASS"
+	// OversizeHandlingBlock answers 403, while the mode is BLOCK only.
+	OversizeHandlingBlock OversizeHandling = "BLOCK"
+)
+
 // RuleAction is the action of a rule group or of a rule.
 type RuleAction string
 
@@ -197,7 +209,7 @@ type ListOptsBuilder interface {
 // the API. Filtering is achieved by passing in struct field values that map to
 // the WAF policy attributes you want to see returned. Only the attributes
 // below can be filtered on: the API refuses a filter on mode, profile,
-// fail_mode, custom_rules or owasp.
+// fail_mode, oversize_handling, custom_rules or owasp.
 type ListOpts struct {
 	ID                 string             `q:"id"`
 	Name               string             `q:"name"`
@@ -342,6 +354,9 @@ type CreateOpts struct {
 	// FailMode is OPEN (the default) or CLOSED.
 	FailMode FailMode `json:"fail_mode,omitempty"`
 
+	// OversizeHandling is PASS (the default) or BLOCK.
+	OversizeHandling OversizeHandling `json:"oversize_handling,omitempty"`
+
 	// CustomRules are the custom rules, in their order of evaluation. The
 	// default is no custom rule.
 	CustomRules []CustomRule `json:"custom_rules,omitempty"`
@@ -403,6 +418,9 @@ type UpdateOpts struct {
 
 	// FailMode is OPEN or CLOSED.
 	FailMode FailMode `json:"fail_mode,omitempty"`
+
+	// OversizeHandling is PASS or BLOCK.
+	OversizeHandling OversizeHandling `json:"oversize_handling,omitempty"`
 
 	// CustomRules replaces the stored list, in the order of evaluation. A
 	// pointer to an empty slice removes every custom rule. A nil pointer

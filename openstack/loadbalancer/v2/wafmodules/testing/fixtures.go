@@ -11,7 +11,8 @@ import (
 )
 
 // WAFModulesBody is the canned body of a Get request on the WAF catalogue.
-// The limits and the custom rules are those of a lab answer of 2026-11-20.
+// The limits and the custom rules are those of a lab answer of 2026-11-20,
+// with the access lists of 2026-12-02 added and the countries cut short.
 const WAFModulesBody = `
 {
 	"waf_modules": {
@@ -63,8 +64,12 @@ const WAFModulesBody = `
 			"custom_rules": 100,
 			"custom_rule_conditions": 8,
 			"custom_rule_values": 64,
-			"custom_rule_value_length": 256
+			"custom_rule_value_length": 256,
+			"ip_allow": 1000,
+			"ip_block": 1000,
+			"country_mode": ["BLOCK_LISTED", "ALLOW_LISTED"]
 		},
+		"countries": ["AD", "FR", "KP", "XK", "XX", "ZW"],
 		"custom_rules": {
 			"actions": ["BLOCK", "LOG_ONLY", "ALLOW"],
 			"statuses": [403],
@@ -80,6 +85,7 @@ const WAFModulesBody = `
 			"methods": ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "CONNECT", "TRACE"]
 		},
 		"evaluation_order": [
+			{"stage": "access_lists", "description": "In HAProxy, before the agent is called."},
 			{"stage": "custom_rules", "description": "On the request headers, in the order of the list."},
 			{"stage": "owasp.exclusions", "description": "Remove OWASP rules, or targets of them, for the requests they match."}
 		]
@@ -125,7 +131,11 @@ var WAFModules = wafmodules.WAFModules{
 		CustomRuleConditions:           8,
 		CustomRuleValues:               64,
 		CustomRuleValueLength:          256,
+		IPAllow:                        1000,
+		IPBlock:                        1000,
+		CountryMode:                    []string{"BLOCK_LISTED", "ALLOW_LISTED"},
 	},
+	Countries: []string{"AD", "FR", "KP", "XK", "XX", "ZW"},
 	CustomRules: wafmodules.CustomRules{
 		Actions:  []string{"BLOCK", "LOG_ONLY", "ALLOW"},
 		Statuses: []int{403},
@@ -141,6 +151,7 @@ var WAFModules = wafmodules.WAFModules{
 		Methods: []string{"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "CONNECT", "TRACE"},
 	},
 	EvaluationOrder: []wafmodules.Stage{
+		{Stage: "access_lists", Description: "In HAProxy, before the agent is called."},
 		{Stage: "custom_rules", Description: "On the request headers, in the order of the list."},
 		{Stage: "owasp.exclusions", Description: "Remove OWASP rules, or targets of them, for the requests they match."},
 	},

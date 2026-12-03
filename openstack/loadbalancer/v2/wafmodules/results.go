@@ -96,6 +96,15 @@ type Limits struct {
 
 	// CustomRuleValueLength is the maximum length of a text value.
 	CustomRuleValueLength int `json:"custom_rule_value_length"`
+
+	// IPAllow is the maximum number of entries of the ip_allow access list.
+	IPAllow int `json:"ip_allow"`
+
+	// IPBlock is the maximum number of entries of the ip_block access list.
+	IPBlock int `json:"ip_block"`
+
+	// CountryMode are the modes of the country access list.
+	CountryMode []string `json:"country_mode"`
 }
 
 // ConditionType is a condition type of the custom rules.
@@ -148,6 +157,11 @@ type WAFModules struct {
 	// Rules are sorted by rule ID.
 	Rules  []Rule `json:"rules"`
 	Limits Limits `json:"limits"`
+
+	// Countries are the codes the country access list accepts: the ISO
+	// 3166-1 alpha-2 codes, XK for Kosovo and XX for an address whose
+	// country is unknown.
+	Countries []string `json:"countries"`
 
 	// CustomRules is what the custom rules of a policy accept.
 	CustomRules CustomRules `json:"custom_rules"`

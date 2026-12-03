@@ -1,8 +1,9 @@
 /*
 Package wafmodules provides the WAF catalogue of the OpenStack Load-balancing
 service (OVH extension): the CRS versions, the profiles, the rule groups, the
-rules, the limits, what the custom rules accept and the evaluation order of a
-WAF policy (see package wafpolicies).
+rules, the limits, what the custom rules accept, the country codes of the
+access lists and the evaluation order of a WAF policy (see package
+wafpolicies).
 
 Example to Get the WAF Catalogue
 
@@ -20,6 +21,8 @@ Example to Get the WAF Catalogue
 	fmt.Printf("at most %d rule overrides\n", modules.Limits.RuleOverrides)
 
 	fmt.Printf("a policy may run CRS %v\n", modules.CRSVersions)
+
+	fmt.Printf("at most %d ip_block entries, countries %v\n", modules.Limits.IPBlock, modules.Countries)
 
 	for _, conditionType := range modules.CustomRules.ConditionTypes {
 		fmt.Printf("%s: %v\n", conditionType.Type, conditionType.CompareTypes)

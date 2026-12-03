@@ -477,7 +477,21 @@ type UpdateOpts struct {
 
 // ToWAFPolicyUpdateMap builds a request body from UpdateOpts.
 func (opts UpdateOpts) ToWAFPolicyUpdateMap() (map[string]any, error) {
+	if err := requireRevision("Revision", opts.Revision); err != nil {
+		return nil, err
+	}
 	return buildRequestBody(opts, opts.CustomRules, opts.OWASP)
+}
+
+// requireRevision refuses a revision left at zero. Revisions start at 1, and
+// gophercloud does not treat a numeric zero as a missing required field.
+func requireRevision(argument string, revision int) error {
+	if revision < 1 {
+		err := gophercloud.ErrMissingInput{}
+		err.Argument = argument
+		return err
+	}
+	return nil
 }
 
 // Update is an operation which modifies the attributes of the specified
@@ -530,6 +544,12 @@ type RestoreOpts struct {
 
 // ToWAFPolicyRestoreMap builds a request body from RestoreOpts.
 func (opts RestoreOpts) ToWAFPolicyRestoreMap() (map[string]any, error) {
+	if err := requireRevision("Revision", opts.Revision); err != nil {
+		return nil, err
+	}
+	if err := requireRevision("RestoreRevision", opts.RestoreRevision); err != nil {
+		return nil, err
+	}
 	return gophercloud.BuildRequestBody(opts, "waf_policy")
 }
 

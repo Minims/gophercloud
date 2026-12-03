@@ -303,6 +303,12 @@ type WAFAmphoraStatus struct {
 	// them at its last successful push. It is nil before its first push.
 	CRSVersions []string `json:"crs_versions"`
 
+	// The build date (YYYY-MM-DD) of the country table of the image of the
+	// amphora, announced with CRSVersions. It is empty when the image has no
+	// table, or before the first push: such an amphora refuses nobody by
+	// country, and the address lists still apply.
+	GeoIPVersion string `json:"geoip_version"`
+
 	// Why the amphora refused the last push, if it did.
 	LastError string `json:"last_error"`
 

@@ -141,7 +141,7 @@ Example to Get the WAF Status of a Load Balancer (OVH extension)
 	}
 
 	for _, amphora := range wafStatus.Amphorae {
-		fmt.Printf("%s (%s) has CRS %v\n", amphora.AmphoraID, amphora.Role, amphora.CRSVersions)
+		fmt.Printf("%s (%s) has CRS %v and the country table %q\n", amphora.AmphoraID, amphora.Role, amphora.CRSVersions, amphora.GeoIPVersion)
 	}
 
 Example to Attach a WAF Policy to a Load Balancer (OVH extension)

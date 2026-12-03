@@ -661,6 +661,7 @@ const GetLoadbalancerWAFStatusBody = `
 				"role": "BACKUP",
 				"applied_revision": 5,
 				"crs_versions": ["4.25.0"],
+				"geoip_version": "2026-12-02",
 				"last_error": null,
 				"updated_at": "2026-11-04T10:41:02"
 			},
@@ -669,6 +670,7 @@ const GetLoadbalancerWAFStatusBody = `
 				"role": "MASTER",
 				"applied_revision": null,
 				"crs_versions": null,
+				"geoip_version": null,
 				"last_error": null,
 				"updated_at": null
 			}
@@ -719,6 +721,7 @@ var LoadbalancerWAFStatus = loadbalancers.WAFStatus{
 			Role:            loadbalancers.WAFAmphoraRoleBackup,
 			AppliedRevision: ptr.To(5),
 			CRSVersions:     []string{"4.25.0"},
+			GeoIPVersion:    "2026-12-02",
 			UpdatedAt:       time.Date(2026, 11, 4, 10, 41, 2, 0, time.UTC),
 		},
 		{

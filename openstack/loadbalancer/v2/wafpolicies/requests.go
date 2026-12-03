@@ -43,6 +43,17 @@ const (
 	OversizeHandlingBlock OversizeHandling = "BLOCK"
 )
 
+// CountryMode is what the country access list does with its countries.
+type CountryMode string
+
+const (
+	// CountryModeBlockListed refuses the listed countries.
+	CountryModeBlockListed CountryMode = "BLOCK_LISTED"
+	// CountryModeAllowListed refuses every country that is not listed. It
+	// needs at least one country.
+	CountryModeAllowListed CountryMode = "ALLOW_LISTED"
+)
+
 // RuleAction is the action of a rule group or of a rule.
 type RuleAction string
 
@@ -181,6 +192,30 @@ type CustomRuleCondition struct {
 	Invert bool `json:"invert"`
 }
 
+// AccessLists are the address and country lists HAProxy checks before the
+// WAF agent, on the address of the TCP peer. A request they refuse is
+// answered 403, while the mode is BLOCK only. A request from IPAllow skips
+// the country list, the custom rules and the OWASP rules. In a request, a
+// field left empty takes its default.
+type AccessLists struct {
+	// IPAllow are trusted IPv4 or IPv6 addresses or CIDRs, returned as
+	// CIDRs, sorted. At most 1,000 (413 above). A /0 is refused.
+	IPAllow []string `json:"ip_allow,omitempty"`
+
+	// IPBlock are refused addresses or CIDRs, in the same form and with the
+	// same limit. The same entry in both lists is refused. When an address
+	// matches both lists, the most specific entry decides.
+	IPBlock []string `json:"ip_block,omitempty"`
+
+	// CountryMode is BLOCK_LISTED (the default) or ALLOW_LISTED.
+	CountryMode CountryMode `json:"country_mode,omitempty"`
+
+	// Countries are codes of the Countries of the catalogue (see package
+	// wafmodules), returned sorted, each once. XX is an address whose
+	// country is unknown.
+	Countries []string `json:"countries,omitempty"`
+}
+
 // CustomRule is a rule of the customer. The custom rules of a policy run
 // before the OWASP rules, in the order of the list.
 type CustomRule struct {
@@ -209,7 +244,7 @@ type ListOptsBuilder interface {
 // the API. Filtering is achieved by passing in struct field values that map to
 // the WAF policy attributes you want to see returned. Only the attributes
 // below can be filtered on: the API refuses a filter on mode, profile,
-// fail_mode, oversize_handling, custom_rules or owasp.
+// fail_mode, oversize_handling, access_lists, custom_rules or owasp.
 type ListOpts struct {
 	ID                 string             `q:"id"`
 	Name               string             `q:"name"`
@@ -357,6 +392,10 @@ type CreateOpts struct {
 	// OversizeHandling is PASS (the default) or BLOCK.
 	OversizeHandling OversizeHandling `json:"oversize_handling,omitempty"`
 
+	// AccessLists are the address and country lists. The default is every
+	// list empty.
+	AccessLists *AccessLists `json:"access_lists,omitempty"`
+
 	// CustomRules are the custom rules, in their order of evaluation. The
 	// default is no custom rule.
 	CustomRules []CustomRule `json:"custom_rules,omitempty"`
@@ -421,6 +460,11 @@ type UpdateOpts struct {
 
 	// OversizeHandling is PASS or BLOCK.
 	OversizeHandling OversizeHandling `json:"oversize_handling,omitempty"`
+
+	// AccessLists replaces the stored block as a whole: a field left empty
+	// takes its default. A pointer to an empty AccessLists clears every
+	// list. A nil pointer leaves the stored block unchanged.
+	AccessLists *AccessLists `json:"access_lists,omitempty"`
 
 	// CustomRules replaces the stored list, in the order of evaluation. A
 	// pointer to an empty slice removes every custom rule. A nil pointer

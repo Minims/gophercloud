@@ -83,6 +83,7 @@ func TestCreateWAFPolicy(t *testing.T) {
 		Profile:          "generic",
 		FailMode:         wafpolicies.FailModeOpen,
 		OversizeHandling: wafpolicies.OversizeHandlingPass,
+		AccessLists:      &wafpolicies.AccessLists{},
 		OWASP: &wafpolicies.OWASPOpts{
 			CRSVersion:       "4.25.0",
 			ParanoiaLevel:    2,
@@ -181,6 +182,7 @@ func TestUpdateWAFPolicy(t *testing.T) {
 // map (never null) for a list or a map to clear.
 func TestUpdateWAFPolicyMap(t *testing.T) {
 	readRules := customRules()
+	readLists := accessLists()
 	name := "new-name"
 	description := ""
 	var nilOverrides []wafpolicies.RuleOverride
@@ -209,6 +211,24 @@ func TestUpdateWAFPolicyMap(t *testing.T) {
 				OutboundAnomalyThreshold: 8,
 			}},
 			expected: `{"waf_policy": {"revision": 4, "fail_mode": "CLOSED", "oversize_handling": "BLOCK", "owasp": {"response_inspection": "ON", "response_decompression": "ON", "outbound_anomaly_threshold": 8}}}`,
+		},
+		{
+			name:     "access lists as they were read",
+			opts:     wafpolicies.UpdateOpts{Revision: 4, AccessLists: &readLists},
+			expected: fmt.Sprintf(`{"waf_policy": {"revision": 4, "access_lists": %s}}`, accessListsBody),
+		},
+		{
+			name: "access lists with a field left out",
+			opts: wafpolicies.UpdateOpts{Revision: 4, AccessLists: &wafpolicies.AccessLists{
+				CountryMode: wafpolicies.CountryModeAllowListed,
+				Countries:   []string{"FR", "XX"},
+			}},
+			expected: `{"waf_policy": {"revision": 4, "access_lists": {"country_mode": "ALLOW_LISTED", "countries": ["FR", "XX"]}}}`,
+		},
+		{
+			name:     "clear the access lists",
+			opts:     wafpolicies.UpdateOpts{Revision: 4, AccessLists: &wafpolicies.AccessLists{}},
+			expected: `{"waf_policy": {"revision": 4, "access_lists": {}}}`,
 		},
 		{
 			name:     "CRS version",

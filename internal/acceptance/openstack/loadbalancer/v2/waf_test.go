@@ -85,6 +85,10 @@ func TestWAFModulesGet(t *testing.T) {
 		return slices.IndexFunc(modules.EvaluationOrder, func(s wafmodules.Stage) bool { return s.Stage == name })
 	}
 	th.AssertEquals(t, true, stage("custom_rules") >= 0 && stage("custom_rules") < stage("owasp_request_rules"))
+	// The access lists run before the custom rules.
+	th.AssertEquals(t, true, stage("access_lists") >= 0 && stage("access_lists") < stage("custom_rules"))
+	th.AssertEquals(t, true, modules.Limits.IPAllow > 0 && modules.Limits.IPBlock > 0)
+	th.AssertEquals(t, true, slices.Contains(modules.Countries, "XX") && slices.Contains(modules.Countries, "XK"))
 }
 
 func TestWAFPoliciesList(t *testing.T) {
@@ -156,7 +160,12 @@ func TestWAFPoliciesCRUD(t *testing.T) {
 		Mode:             wafpolicies.ModeLogOnly,
 		FailMode:         wafpolicies.FailModeClosed,
 		OversizeHandling: wafpolicies.OversizeHandlingBlock,
-		CustomRules:      customRules,
+		AccessLists: &wafpolicies.AccessLists{
+			IPAllow:   []string{"203.0.113.0/24"},
+			IPBlock:   []string{"198.51.100.7"},
+			Countries: []string{"KP", "IR"},
+		},
+		CustomRules: customRules,
 		OWASP: &wafpolicies.OWASPOpts{
 			CRSVersion:               modules.CRSVersion,
 			ParanoiaLevel:            2,
@@ -193,6 +202,13 @@ func TestWAFPoliciesCRUD(t *testing.T) {
 	th.AssertEquals(t, wafpolicies.ProvisioningStatusActive, policy.ProvisioningStatus)
 	th.AssertEquals(t, wafpolicies.FailModeClosed, policy.FailMode)
 	th.AssertEquals(t, wafpolicies.OversizeHandlingBlock, policy.OversizeHandling)
+	// Stored in CIDR form and sorted, with the default country mode.
+	th.AssertDeepEquals(t, wafpolicies.AccessLists{
+		IPAllow:     []string{"203.0.113.0/24"},
+		IPBlock:     []string{"198.51.100.7/32"},
+		CountryMode: wafpolicies.CountryModeBlockListed,
+		Countries:   []string{"IR", "KP"},
+	}, policy.AccessLists)
 	th.AssertDeepEquals(t, customRules, policy.CustomRules)
 	th.AssertEquals(t, modules.CRSVersion, policy.OWASP.CRSVersion)
 	th.AssertEquals(t, 2, policy.OWASP.ParanoiaLevel)
@@ -226,10 +242,12 @@ func TestWAFPoliciesCRUD(t *testing.T) {
 	th.AssertEquals(t, 2, updated.Revision)
 	th.AssertDeepEquals(t, reordered, updated.CustomRules)
 	th.AssertDeepEquals(t, policy.OWASP, updated.OWASP)
+	th.AssertDeepEquals(t, policy.AccessLists, updated.AccessLists)
 
 	// An update that clears the lists and the map, and changes nothing else.
 	updated, err = wafpolicies.Update(ctx, client, policy.ID, wafpolicies.UpdateOpts{
 		Revision:    updated.Revision,
+		AccessLists: &wafpolicies.AccessLists{},
 		CustomRules: &[]wafpolicies.CustomRule{},
 		OWASP: &wafpolicies.OWASPOpts{
 			RuleGroups:    &map[string]wafpolicies.RuleAction{},
@@ -241,6 +259,7 @@ func TestWAFPoliciesCRUD(t *testing.T) {
 	tools.PrintResource(t, updated)
 	th.AssertEquals(t, 3, updated.Revision)
 	th.AssertEquals(t, 0, len(updated.CustomRules))
+	th.AssertEquals(t, 0, len(updated.AccessLists.IPAllow)+len(updated.AccessLists.IPBlock)+len(updated.AccessLists.Countries))
 	th.AssertEquals(t, 0, len(updated.OWASP.RuleGroups))
 	th.AssertEquals(t, 0, len(updated.OWASP.RuleOverrides))
 	th.AssertEquals(t, 0, len(updated.OWASP.Exclusions))

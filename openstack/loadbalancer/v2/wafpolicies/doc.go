@@ -40,6 +40,10 @@ Example to Create a WAF Policy
 		Name:        "api-strict",
 		Description: "Blocking policy for the API",
 		Mode:        wafpolicies.ModeBlock,
+		AccessLists: &wafpolicies.AccessLists{
+			IPBlock:   []string{"198.51.100.7"},
+			Countries: []string{"KP"},
+		},
 		CustomRules: []wafpolicies.CustomRule{
 			{
 				Name:   "allow-office",

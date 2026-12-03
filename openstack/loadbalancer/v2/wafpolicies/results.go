@@ -87,6 +87,9 @@ type WAFPolicy struct {
 	// OversizeHandling is PASS or BLOCK.
 	OversizeHandling OversizeHandling `json:"oversize_handling"`
 
+	// AccessLists are the address and country lists, always complete.
+	AccessLists AccessLists `json:"access_lists"`
+
 	// CustomRules are the custom rules, in their order of evaluation.
 	CustomRules []CustomRule `json:"custom_rules"`
 
@@ -143,6 +146,9 @@ type Revision struct {
 
 	// OversizeHandling is PASS or BLOCK.
 	OversizeHandling OversizeHandling `json:"oversize_handling"`
+
+	// AccessLists are the address and country lists, always complete.
+	AccessLists AccessLists `json:"access_lists"`
 
 	// CustomRules are the custom rules, in their order of evaluation.
 	CustomRules []CustomRule `json:"custom_rules"`

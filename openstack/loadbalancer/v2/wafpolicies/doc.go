@@ -58,7 +58,7 @@ Example to Create a WAF Policy
 			},
 		},
 		OWASP: &wafpolicies.OWASPOpts{
-			CRSVersion:    "4.25.0",
+			CRSVersion:    "4.25",
 			ParanoiaLevel: 2,
 			RuleGroups: &map[string]wafpolicies.RuleAction{
 				"php": wafpolicies.RuleActionOff,

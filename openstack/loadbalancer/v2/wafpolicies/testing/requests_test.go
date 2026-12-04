@@ -85,7 +85,7 @@ func TestCreateWAFPolicy(t *testing.T) {
 		OversizeHandling: wafpolicies.OversizeHandlingPass,
 		AccessLists:      &wafpolicies.AccessLists{},
 		OWASP: &wafpolicies.OWASPOpts{
-			CRSVersion:       "4.25.0",
+			CRSVersion:       "4.25",
 			ParanoiaLevel:    2,
 			AnomalyThreshold: 5,
 			RuleGroups: &map[string]wafpolicies.RuleAction{
@@ -232,8 +232,8 @@ func TestUpdateWAFPolicyMap(t *testing.T) {
 		},
 		{
 			name:     "CRS version",
-			opts:     wafpolicies.UpdateOpts{Revision: 4, OWASP: &wafpolicies.OWASPOpts{CRSVersion: "4.25.0"}},
-			expected: `{"waf_policy": {"revision": 4, "owasp": {"crs_version": "4.25.0"}}}`,
+			opts:     wafpolicies.UpdateOpts{Revision: 4, OWASP: &wafpolicies.OWASPOpts{CRSVersion: "4.25"}},
+			expected: `{"waf_policy": {"revision": 4, "owasp": {"crs_version": "4.25"}}}`,
 		},
 		{
 			name:     "custom rules as they were read",

@@ -299,8 +299,9 @@ type WAFAmphoraStatus struct {
 	// when the amphora is back on the default policy of its image.
 	AppliedRevision *int `json:"applied_revision"`
 
-	// The OWASP CRS versions of the image of the amphora, as it announced
-	// them at its last successful push. It is nil before its first push.
+	// The OWASP CRS patch releases of the image of the amphora, such as
+	// 4.25.2, as it announced them at its last successful push. It runs the
+	// one of the line of the policy. It is nil before its first push.
 	CRSVersions []string `json:"crs_versions"`
 
 	// The build date (YYYY-MM-DD) of the country table of the image of the

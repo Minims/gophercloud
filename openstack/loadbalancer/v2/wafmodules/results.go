@@ -144,11 +144,12 @@ type WAFModules struct {
 	// Engine is the name of the WAF engine.
 	Engine string `json:"engine"`
 
-	// CRSVersion is the version of the OWASP CRS a new policy takes. The
-	// profiles, rule groups and rules below are those of this version.
+	// CRSVersion is the OWASP CRS line a new policy takes, such as 4.25.
+	// The amphorae run a patch release of it, chosen by the operator. The
+	// profiles, rule groups and rules below are those of this line.
 	CRSVersion string `json:"crs_version"`
 
-	// CRSVersions are the versions a policy may name.
+	// CRSVersions are the lines a policy may name.
 	CRSVersions []string `json:"crs_versions"`
 
 	Profiles   []Profile   `json:"profiles"`

@@ -47,7 +47,7 @@ const accessListsBody = `{"ip_allow": ["2001:db8:42::/48", "203.0.113.0/24"], "i
 const emptyAccessListsBody = `{"ip_allow": [], "ip_block": [], "country_mode": "BLOCK_LISTED", "countries": []}`
 
 const owaspBody = `{
-				"crs_version": "4.25.0",
+				"crs_version": "4.25",
 				"paranoia_level": %d,
 				"anomaly_threshold": 5,
 				"outbound_anomaly_threshold": 4,
@@ -273,7 +273,7 @@ func emptyAccessLists() wafpolicies.AccessLists {
 
 func owasp(paranoiaLevel int) wafpolicies.OWASP {
 	return wafpolicies.OWASP{
-		CRSVersion:               "4.25.0",
+		CRSVersion:               "4.25",
 		ParanoiaLevel:            paranoiaLevel,
 		AnomalyThreshold:         5,
 		OutboundAnomalyThreshold: 4,
@@ -416,7 +416,7 @@ func HandleWAFPolicyCreationSuccessfully(t *testing.T, fakeServer th.FakeServer,
 				"oversize_handling": "PASS",
 				"access_lists": {},
 				"owasp": {
-					"crs_version": "4.25.0",
+					"crs_version": "4.25",
 					"paranoia_level": 2,
 					"anomaly_threshold": 5,
 					"rule_groups": {"php": "OFF", "protocol": "LOG_ONLY"},

@@ -25,7 +25,7 @@ const (
 
 // OWASP holds the stored OWASP CRS settings of a WAF policy.
 type OWASP struct {
-	// CRSVersion is the version of the OWASP CRS the policy runs.
+	// CRSVersion is the OWASP CRS line the policy runs, such as 4.25.
 	CRSVersion string `json:"crs_version"`
 
 	// ParanoiaLevel is the CRS paranoia level, from 1 to 4.

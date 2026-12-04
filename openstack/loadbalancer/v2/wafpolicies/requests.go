@@ -293,9 +293,10 @@ func List(c *gophercloud.ServiceClient, opts ListOptsBuilder) pagination.Pager {
 // Every field is optional. A field that is not set is not sent: on Create it
 // takes its default, on Update it keeps its stored value.
 type OWASPOpts struct {
-	// CRSVersion is the version of the OWASP CRS the policy runs, one of the
-	// CRSVersions of the catalogue. The default of a Create is the current
-	// version. A policy keeps its version until an Update sets another one.
+	// CRSVersion is the OWASP CRS line the policy runs, such as 4.25, one of
+	// the CRSVersions of the catalogue. The default of a Create is the
+	// current line. A policy keeps its line until an Update sets another
+	// one. The amphorae run a patch release of the line.
 	CRSVersion string `json:"crs_version,omitempty"`
 
 	// ParanoiaLevel is the CRS paranoia level, from 1 to 4. It is also capped

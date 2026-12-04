@@ -340,9 +340,12 @@ func TestWAFStatusGet(t *testing.T) {
 			loadbalancers.WAFAmphoraRoleBackup, loadbalancers.WAFAmphoraRoleStandalone}
 		for _, amphora := range wafStatus.Amphorae {
 			th.AssertEquals(t, true, slices.Contains(roles, amphora.Role))
-			// An amphora announces the CRS versions of its image with a push.
+			// An amphora announces the CRS patch releases of its image with a
+			// push, and runs one of the line of the policy: 4.25.2 for 4.25.
 			if wafStatus.Status == loadbalancers.WAFStateActive {
-				th.AssertEquals(t, true, slices.Contains(amphora.CRSVersions, policy.OWASP.CRSVersion))
+				th.AssertEquals(t, true, slices.ContainsFunc(amphora.CRSVersions, func(v string) bool {
+					return strings.HasPrefix(v, policy.OWASP.CRSVersion+".")
+				}))
 			}
 		}
 	}

@@ -17,8 +17,8 @@ const WAFModulesBody = `
 {
 	"waf_modules": {
 		"engine": "waf-engine",
-		"crs_version": "4.25.0",
-		"crs_versions": ["4.25.0"],
+		"crs_version": "4.25",
+		"crs_versions": ["4.25"],
 		"profiles": [
 			{"name": "generic", "description": "Any web application", "default_paranoia_level": 1},
 			{"name": "wordpress", "description": "WordPress sites (CRS WordPress plugin)", "default_paranoia_level": 1}
@@ -97,8 +97,8 @@ var stringCompareTypes = []string{"EQUAL_TO", "STARTS_WITH", "ENDS_WITH", "CONTA
 
 var WAFModules = wafmodules.WAFModules{
 	Engine:      "waf-engine",
-	CRSVersion:  "4.25.0",
-	CRSVersions: []string{"4.25.0"},
+	CRSVersion:  "4.25",
+	CRSVersions: []string{"4.25"},
 	Profiles: []wafmodules.Profile{
 		{Name: "generic", Description: "Any web application", DefaultParanoiaLevel: 1},
 		{Name: "wordpress", Description: "WordPress sites (CRS WordPress plugin)", DefaultParanoiaLevel: 1},

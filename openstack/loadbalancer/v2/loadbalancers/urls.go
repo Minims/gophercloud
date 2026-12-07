@@ -9,6 +9,7 @@ const (
 	statisticsPath = "stats"
 	failoverPath   = "failover"
 	resizePath     = "resize"
+	wafStatusPath  = "waf_status"
 )
 
 func rootURL(c *gophercloud.ServiceClient) string {
@@ -33,4 +34,8 @@ func failoverRootURL(c *gophercloud.ServiceClient, id string) string {
 
 func resizeRootURL(c *gophercloud.ServiceClient, id string) string {
 	return c.ServiceURL(rootPath, resourcePath, id, resizePath)
+}
+
+func wafStatusRootURL(c *gophercloud.ServiceClient, id string) string {
+	return c.ServiceURL(rootPath, resourcePath, id, wafStatusPath)
 }
